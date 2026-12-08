@@ -5,7 +5,7 @@ export function getAdPolicy(countryHeader) {
   return {
     // Keep this existing field scoped to 1win (including its server-side endpoints).
     adsEnabled: knownCountry && country !== "RU",
-    pariEnabled: knownCountry && country === "RU",
+    pariEnabled: false,
     country: knownCountry ? country : null,
   };
 }
