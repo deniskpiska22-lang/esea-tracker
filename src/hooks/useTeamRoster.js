@@ -3,6 +3,8 @@ import { supabase } from "../lib/supabaseClient";
 import { loadLastFivePlayedMatches, stableLineupPlayerIds } from '../utils/recentTeamLineup.js';
 import { loadMissingPlayerElo } from '../utils/playerElo.js';
 
+import { confirmedRosterAppearances } from '../utils/confirmedMatchPlayers.js';
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 const EMPTY_ROSTER = {
   loading: false, error: null, starting: [], bench: [], former: [],
@@ -469,14 +471,9 @@ export function useTeamRoster(
           });
 
         const recentMatches = await loadLastFivePlayedMatches(supabase, teamId);
-        let appearanceRows = [];
-        if (recentMatches.length) {
-          const { data, error } = await supabase.from('team_player_appearances')
-            .select('player_id,match_id,played_at').eq('team_id', teamId)
-            .in('match_id', recentMatches.map(match => match.id));
-          if (error) throw error;
-          appearanceRows = data || [];
-        }
+        // Ignore legacy room-derived appearances: they can include absent
+        // starters and omit the substitute who actually played.
+        const appearanceRows = confirmedRosterAppearances(recentMatches, linksWithRatings);
 
         const result =
           buildRoster(

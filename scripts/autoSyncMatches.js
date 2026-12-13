@@ -1,3 +1,4 @@
+import { confirmedMatchPlayers } from "../src/utils/confirmedMatchPlayers.js";
 import { faceitMatchRoomUrl } from "../src/utils/faceitMatchUrl.js";
 import { findCatalogTeam } from "../src/utils/teamIdentity.js";
 import "dotenv/config";
@@ -577,6 +578,21 @@ async function updateTeamRosterFromPlayerStats({
       playerCount += 1;
       if (insertedAppearance) {
         appearanceCount += 1;
+      }
+    }
+
+    const confirmed = confirmedMatchPlayers({
+      team1_id: team1Id, team2_id: team2Id, player_stats: playerStats,
+    }, resolvedTeamId);
+    if (confirmed) {
+      const { data: actualPlayers, error: actualError } = await supabase.from("players")
+        .select("id").in("faceit_id", confirmed.map(player => player.playerId));
+      if (actualError) throw actualError;
+      if (actualPlayers.length === confirmed.length) {
+        const { error: pruneError } = await supabase.from("team_player_appearances")
+          .delete().eq("match_id", matchId).eq("team_id", resolvedTeamId)
+          .not("player_id", "in", `(${actualPlayers.map(player => player.id).join(",")})`);
+        if (pruneError) throw pruneError;
       }
     }
 
@@ -3510,7 +3526,7 @@ async function saveLineupsFromPayload({
 
   let teamsSaved = 0;
   let playersSaved = 0;
-  let appearancesSaved = 0;
+  const appearancesSaved = 0;
 
   for (
     const lineupTeam
@@ -3546,25 +3562,10 @@ async function saveLineupsFromPayload({
         databasePlayer.id
       );
 
-      const inserted =
-        await savePlayerAppearance({
-          matchId: match.id,
-          teamId,
-          databasePlayerId:
-            databasePlayer.id,
-          playedAt:
-            match.finished_at ||
-            match.started_at ||
-            match.scheduled_at ||
-            new Date().toISOString(),
-        });
-
+      // Room roster is registration, not proof of participation. The stats
+      // importer below records actual participants, including substitutes.
       playersSaved += 1;
       teamPlayerCount += 1;
-
-      if (inserted) {
-        appearancesSaved += 1;
-      }
     }
 
     if (teamPlayerCount > 0) {
