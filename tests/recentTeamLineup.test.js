@@ -23,3 +23,12 @@ test('a changing fifth player stays unconfirmed, including when the newest lineu
   assert.equal(stableLineupPlayerIds(matches, rows.filter(row => row.match_id !== '1')).size, 0);
   assert.equal(stableLineupPlayerIds(matches.slice(0, 4), rows).size, 0);
 });
+
+test('BO3 per-map awards do not confirm a lineup, but unknown map data is not assumed to be a walkover', () => {
+  const award = played('series-award', 8, { best_of: 3, maps: [], team1_score: 2, team2_score: 0,
+    detailed_results: [1, 2].map(() => ({ winner: 'faction1', factions: { faction1: { score: 1 }, faction2: { score: 0 } } })) });
+  const unknown = played('unknown', 9, { best_of: 3, maps: [], team1_score: 2, team2_score: 0 });
+  const zeroAward = { ...award, id: 'zero-award', detailed_results: [{ winner: 'faction1', factions: { faction1: { score: 0 }, faction2: { score: 0 } } }] };
+  assert.deepEqual(lastFivePlayedMatches([award, zeroAward, unknown, played('real', 7)], team, Date.parse('2026-11-17'))
+    .map(match => match.id), ['unknown', 'real']);
+});

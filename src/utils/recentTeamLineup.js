@@ -1,9 +1,22 @@
+import { confirmedMatchPlayers } from './confirmedMatchPlayers.js';
 import { normalizeTeamMapHistory } from './teamMapStats.js';
 
-const columns = 'id,status,best_of,started_at,scheduled_at,finished_at,team1_id,team2_id,team1_score,team2_score,maps,map_scores';
+const columns = 'id,status,best_of,started_at,scheduled_at,finished_at,team1_id,team2_id,team1_score,team2_score,maps,map_scores,detailed_results:raw_data->detailed_results';
 
 export function lastFivePlayedMatches(rows, teamId, now = Date.now()) {
-  const dated = rows.map(row => ({ ...row,
+  const dated = rows.filter(row => {
+    // FACEIT represents BO3 walkovers as a series 2:0 with per-map 1:0
+    // awards. Missing map data alone is not proof of a walkover: retain
+    // unknown matches so their unconfirmed players remain TBD.
+    const awards = row.detailed_results;
+    return !(Number(row.best_of) > 1 && Array.isArray(awards) && awards.length > 0 &&
+      !(Array.isArray(row.map_scores) && row.map_scores.length) &&
+      awards.every(result => {
+        const scores = Object.values(result?.factions || {}).map(faction => faction?.score);
+        return scores.length === 2 && scores.every(score => score === 0 || score === 1) &&
+          scores[0] + scores[1] <= 1 && Boolean(result.winner);
+      }));
+  }).map(row => ({ ...row,
     finished_at: [row.finished_at, row.started_at, row.scheduled_at]
       .find(value => Date.parse(value) > Date.UTC(2000, 0)) || null,
   }));
@@ -32,5 +45,15 @@ export async function loadLastFivePlayedMatches(client, teamId) {
     rows.push(...data);
     if (data.length < 500) break;
   }
-  return lastFivePlayedMatches(rows, teamId);
+  const recent = lastFivePlayedMatches(rows, teamId);
+  if (!recent.length) return recent;
+  // Fetch large stat payloads only for these five matches, not all team history.
+  const { data, error } = await client.from('matches')
+    .select('id,team1_id,team2_id,player_stats').in('id', recent.map(match => match.id));
+  if (error) throw error;
+  const stats = new Map(data.map(match => [match.id, match]));
+  return recent.map(match => ({ ...match,
+    confirmedPlayerIds: (confirmedMatchPlayers(stats.get(match.id), teamId) || [])
+      .map(player => player.playerId),
+  }));
 }
