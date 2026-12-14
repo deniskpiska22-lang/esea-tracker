@@ -4614,9 +4614,9 @@ async function repairSyncedMapStats() {
   const ids = [...new Set(raw.split(",").map((id) => id.trim()))];
   const isRoomId = /^1-[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
   const mode = process.env.MATCH_STATS_REPAIR_MODE || "dry-run";
-  if (ids.length > 10 || ids.some((id) => !isRoomId.test(id)) ||
+  if (ids.length > 50 || ids.some((id) => !isRoomId.test(id)) ||
       !["dry-run", "write"].includes(mode)) {
-    throw new Error("Stats repair requires 1–10 explicit FACEIT room IDs and dry-run or write mode");
+    throw new Error("Stats repair requires 1–50 explicit FACEIT room IDs and dry-run or write mode");
   }
   const { data, error } = await supabase.from("matches")
     .select("id,best_of,team1_id,team1_name,team2_id,team2_name,team1_score,team2_score,map_scores,updated_at")
