@@ -366,10 +366,9 @@ async function main() {
   if (process.env.MATCH_STATS_REPAIR_IDS !== undefined) {
     const result = await runScript("scripts/autoSyncMatches.js", ["--repair-synced-map-stats"]);
     console.log(JSON.stringify({ statsRepairWorker: "finished", childExitCode: result.code }));
-    // Stay idle without a Railway restart loop while this one-shot setting is present.
-    // Remove the variable and redeploy to resume the ordinary stats worker.
-    setInterval(() => {}, 60_000);
-    return;
+    // Never pass repair-only inputs to the ordinary job subprocesses.
+    delete process.env.MATCH_STATS_REPAIR_IDS;
+    delete process.env.MATCH_STATS_REPAIR_MODE;
   }
 
   console.log(
