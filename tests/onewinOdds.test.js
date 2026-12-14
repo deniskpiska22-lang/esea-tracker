@@ -153,7 +153,7 @@ test('follows a real mirror rotation without changing location or accepting arbi
   await assert.rejects(readOneWinPage(async () => new Response(null, { status: 301, headers: { location: 'https://one-vv9034.com/' } })), /Too many/);
 });
 
-async function request({ dbMatch = match, events = [event], source = freshSnapshot(), query = {}, country = 'AM', method = 'GET', throwSource = false } = {}) {
+async function request({ dbMatch = match, events = [event], source = freshSnapshot(), query = {}, country = 'US', method = 'GET', throwSource = false } = {}) {
   const calls = [];
   const handler = createMatchOddsHandler({
     loadMatch: async id => { calls.push(['match', id]); return dbMatch; },
@@ -400,7 +400,7 @@ test('featured odds prioritize major tournaments, skip the current pair and retu
     now: () => currentTime,
   });
   const res = { setHeader() {}, status() { return this; }, json(body) { this.body = body; } };
-  await handler({ method: 'GET', headers: { 'x-vercel-ip-country': 'AM' }, query: { matchId: match.id, action: 'featured' } }, res);
+  await handler({ method: 'GET', headers: { 'x-vercel-ip-country': 'US' }, query: { matchId: match.id, action: 'featured' } }, res);
   assert.deepEqual(res.body.featured.map(item => item.eventId), [major.id, advanced.id]);
   assert.equal(new URL(res.body.featured[0].href).searchParams.get('p'), 'g39d');
   assert.equal(res.body.featured[0].validForMs, 20_000);

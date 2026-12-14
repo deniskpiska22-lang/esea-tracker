@@ -209,3 +209,22 @@ Player profile headers resolve their match's team ID against the live catalogue,
 Ranking country options come from ranked teams in the selected league region and must also belong to that region geographically. The country map retains the site's existing Europe convention for Türkiye, Cyprus and Georgia; North America includes Central America and the Caribbean. Rare countries are not hidden. Unknown flags are not assigned a continent. Counts use the selected league region, and country names sort in the selected UI language. The All-region view still includes every team: this display filter never changes league assignments, ratings or stored flags.
 
 `automationWorker` runs `refreshPlayerFaceitElo.js` on its existing discovery interval (15 minutes by default). Each run refreshes up to 240 active players, oldest profile checks first, with a three-minute budget and 500 ms spacing. `players.faceit_profile_synced_at` is independent of roster edits. Profiles checked within 24 hours are skipped; the first full catch-up is gradual and depends on queue size and FACEIT limits. A 429 persists a cooldown; missing CS2 values never erase a known ELO. Refresh writes only ELO, level and profile check time, never roster membership or ratings. The post-match profile importer also records this timestamp and preserves known ELO when the response omits it.
+
+### Owner-supplied 1win referral by country
+
+For the 69 non-Russian GEOs supplied by the owner (including the fifteen listed
+1w crypto countries), `server/onewinReferral.js` selects exactly
+`https://1win.com/?open=register&p=g39d`. Banner clicks, CS2 fallback, matched-odds
+visits, featured-odds links and legacy Markets visits/browse all use that URL.
+No alternate domains or locale/deeplink parameters are invented. The URL is not
+assumed to be an automatic router and affiliate credit/local availability are
+not guaranteed by a redirect. Source odds retrieval is independent of click URLs.
+
+The existing trusted IP-country resolver, unknown-country handling, ad visibility,
+non-listed country destinations and Russian PARI behavior stay unchanged. Request
+query parameters cannot override the country or partner destination. Redirects
+remain private/no-store so one visitor's destination cannot be cached for another.
+
+Validation: `node --test tests/onewin*.test.js tests/adPolicy*.test.js` (64 tests),
+including all 69 GEOs across five click routes, the full fifteen-country crypto
+list, tampered query parameters, source outages, featured prices and RU guards.
