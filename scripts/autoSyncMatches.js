@@ -3767,8 +3767,24 @@ function expectedSeriesMapCount(match) {
   return total;
 }
 
+// Repair must prove that the source contains player stats on every map,
+// not merely both teams in an aggregate built from a subset of maps.
+function hasRepairPlayerCoverage(payload, rounds, match) {
+  const entries = Array.isArray(payload) ? payload :
+    Array.isArray(payload?.items) ? payload.items : payload?.rounds || [];
+  const expected = expectedSeriesMapCount(match);
+  return expected !== null && rounds.length === expected &&
+    new Set(rounds.map((round) => round.map)).size === expected &&
+    rounds.every((round) => entries.some((entry) =>
+      statsEntryMapName(entry) === round.map &&
+      [match.team1_id, match.team2_id].every((teamId) =>
+        (entry.teams || []).map(normalizeStatsTeam).some((team) =>
+          team.teamId === teamId &&
+          new Set(team.players.map((player) => player.playerId).filter(Boolean)).size >= 5))));
+}
+
 async function fetchFinishedMatchStats(
-  match
+  match, { requireFullPlayerMaps = false } = {}
 ) {
   const matchId = match.id;
   const expectedMapCount = expectedSeriesMapCount(match);
@@ -3811,7 +3827,8 @@ async function fetchFinishedMatchStats(
 
     officialRounds = official.rounds;
     officialPlayerStats =
-      official.playerStats;
+      !requireFullPlayerMaps || hasRepairPlayerCoverage(officialPayload, officialRounds, match)
+        ? official.playerStats : null;
   } catch (error) {
     officialError = error;
 
@@ -3829,6 +3846,10 @@ async function fetchFinishedMatchStats(
    * ещё не опубликована, либо Cloudflare пропустит
    * запрос в будущем).
    */
+  if (requireFullPlayerMaps && officialRounds.length === expectedMapCount && officialPlayerStats) {
+    return { source: "data-v4", rounds: officialRounds, playerStats: officialPlayerStats };
+  }
+
   let internalRounds = [];
   let internalPlayerStats = null;
   let internalError = null;
@@ -3849,11 +3870,9 @@ async function fetchFinishedMatchStats(
           internalPayload
         );
 
-      internalPlayerStats =
-        normalizeInternalPlayerStats(
-          internalPayload,
-          matchId
-        );
+      internalPlayerStats = !requireFullPlayerMaps ||
+        hasRepairPlayerCoverage(internalPayload, internalRounds, match)
+        ? normalizeInternalPlayerStats(internalPayload, matchId) : null;
     } catch (error) {
       internalError = error;
 
@@ -3863,6 +3882,13 @@ async function fetchFinishedMatchStats(
         error.message
       );
     }
+  }
+
+  if (requireFullPlayerMaps) {
+    if (internalRounds.length === expectedMapCount && internalPlayerStats) {
+      return { source: "stats-v3", rounds: internalRounds, playerStats: internalPlayerStats };
+    }
+    return { source: null, rounds: [], playerStats: null };
   }
 
   // Prefer a complete, internally consistent fallback pair over partial official data.
@@ -4610,7 +4636,7 @@ async function repairSyncedMapStats() {
     try {
       if (match && expected && stored < expected &&
           match.team1_id && match.team2_id && match.updated_at) {
-        const result = await fetchFinishedMatchStats(match);
+        const result = await fetchFinishedMatchStats(match, { requireFullPlayerMaps: true });
         source = result.source;
         const maps = mapsForMatch(result.rounds, match);
         const teams = result.playerStats?.teams;
