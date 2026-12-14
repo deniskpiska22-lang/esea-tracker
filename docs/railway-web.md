@@ -219,3 +219,14 @@ The trusted edge-derived country determines eligibility; request parameters
 cannot change it. Every eligible click uses the same owner-supplied registration
 URL, with no alternate mirror redirect. Odds ingestion is independent of click URLs.
 The allowlist does not verify local approval, registration or affiliate credit.
+
+### Map comparison after veto
+
+The live map-comparison table follows series order: chronological picks, decider,
+then bans from latest to earliest. Pick/Ban markers sit on the choosing team's
+outer edge and banned rows are dimmed. Radar axes retain fixed map-pool order,
+and metric switches do not reorder the series. Without veto, table pool order
+is preserved. The upcoming page also passes any stored veto to the shared panel.
+Validation: 25 map comparison/result/history tests, rendered component checks,
+ESLint for changed helper/component/tests, and production build. UpcomingMatchPage
+retains two existing react-hooks/set-state-in-effect findings from its base file.

@@ -11,6 +11,30 @@ export function normalizeLiveVeto(payload) {
   }));
 }
 
+// Match-stat table follows the series, not the chronological veto log:
+// picks in play order, decider, then the most recently banned map first.
+// Unknown/partial selections stay in pool order between the series and bans.
+export function orderLiveMapComparison(rows, vetoSteps = []) {
+  const byMap = new Map(rows.map(row => [normalizeMapKey(row.name), row]));
+  const decisions = new Map();
+  for (const step of Array.isArray(vetoSteps) ? vetoSteps : []) {
+    const key = normalizeMapKey(step?.map);
+    if (byMap.has(key) && ['Picked', 'Decider', 'Banned'].includes(step?.action)) {
+      decisions.set(key, step.action);
+    }
+  }
+  const picked = [], deciders = [], banned = [];
+  const used = new Set();
+  for (const step of Array.isArray(vetoSteps) ? vetoSteps : []) {
+    const key = normalizeMapKey(step?.map);
+    if (!decisions.has(key) || used.has(key) || decisions.get(key) !== step?.action) continue;
+    used.add(key);
+    const group = step.action === 'Picked' ? picked : step.action === 'Decider' ? deciders : banned;
+    group.push(byMap.get(key));
+  }
+  return [...picked, ...deciders, ...rows.filter(row => !used.has(normalizeMapKey(row.name))), ...banned.reverse()];
+}
+
 export function buildLiveMapComparison(matches = [], { now = Date.now(), excludeMatchId } = {}) {
   const cutoff = now - 90 * 24 * 60 * 60 * 1000;
   const records = new Map(ACTIVE_MAP_POOL.map(name => [normalizeMapKey(name),

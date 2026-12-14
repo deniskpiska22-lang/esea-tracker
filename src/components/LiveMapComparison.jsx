@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { tx, tf } from '../i18n/translate.js';
 import { normalizeMapKey } from '../utils/activeMapPool.js';
-import { buildLiveMapComparison } from '../utils/liveMapComparison.js';
+import { buildLiveMapComparison, orderLiveMapComparison } from '../utils/liveMapComparison.js';
 import { teamMapPath } from '../utils/teamMapStats.js';
 import Link from './SiteLink.jsx';
 
@@ -57,6 +57,7 @@ export default function LiveMapComparison({ matchId, leftTeam, rightTeam, leftMa
     const right = buildLiveMapComparison(rightMatches, { excludeMatchId: matchId });
     return left.map((record, index) => ({ name: record.name, records: [record, right[index]] }));
   }, [leftMatches, rightMatches, matchId]);
+  const orderedRows = useMemo(() => orderLiveMapComparison(rows, vetoSteps), [rows, vetoSteps]);
   const hasValues = rows.some(row => row.records.some(record => record[mode] !== null));
   return <section className="overflow-hidden rounded-2xl border border-[#263244] bg-[#101722]">
     <header className="border-b border-[#243041] px-5 py-4">
@@ -80,23 +81,24 @@ export default function LiveMapComparison({ matchId, leftTeam, rightTeam, leftMa
         <div className="grid grid-cols-[minmax(0,1fr)_90px_minmax(0,1fr)] items-center gap-2 border-b border-[#243041] px-3 py-4 sm:px-4">
           <TeamLabel team={leftTeam} side={0} /><span className="text-center text-sm text-slate-400">{tx('Map')}</span><TeamLabel team={rightTeam} side={1} />
         </div>
-        {rows.map(row => {
+        {orderedRows.map(row => {
           const actions = vetoSteps.filter(step => normalizeMapKey(step.map) === normalizeMapKey(row.name));
           const banned = actions.some(step => step.action === 'Banned');
-          return <div key={row.name} className={`grid grid-cols-[minmax(0,1fr)_90px_minmax(0,1fr)] items-center gap-2 border-b border-[#243041] px-3 py-3 last:border-b-0 sm:px-4 ${banned ? 'bg-[#0c121b]' : 'bg-[#172131]'}`}>
+          const picked = actions.some(step => step.action === 'Picked');
+          return <div key={row.name} className={`grid grid-cols-[minmax(0,1fr)_90px_minmax(0,1fr)] items-center gap-2 border-b border-[#243041] px-3 py-3 last:border-b-0 sm:px-4 ${banned ? 'bg-[#0c121b]' : picked ? 'bg-[#203047]' : 'bg-[#172131]'}`}>
             {row.records.map((record, side) => {
               const action = actions.find(step => step.selectedBy === (side === 0 ? 'faction1' : 'faction2') && ['Picked', 'Banned'].includes(step.action));
-              const cell = <div className={`min-w-0 text-center ${banned ? 'opacity-60' : ''}`}>
+              const cell = <div className={`relative min-w-0 px-3.5 text-center ${banned ? 'opacity-45' : ''}`}>
                 <div className="text-2xl font-black tabular-nums" style={{ color: COLORS[side] }}>{record[mode] === null ? '—' : `${record[mode]}%`}</div>
                 <div className="text-xs text-slate-400">{mode === 'win' ? tf('{0} maps', record.played) : tf('{0} vetoes', record.vetoMatches)}</div>
-                {action && <span className={`mt-1 inline-block rounded px-1.5 py-0.5 text-xs font-bold ${action.action === 'Picked' ? 'bg-emerald-500/15 text-emerald-300' : 'bg-slate-700 text-slate-300'}`}>{tx(action.action === 'Picked' ? 'Pick' : 'Ban')}</span>}
+                {action && <span className={`absolute inset-y-0 flex items-center justify-center rounded-sm px-0.5 text-[9px] font-bold uppercase [writing-mode:vertical-rl] ${side === 0 ? 'left-0 rotate-180' : 'right-0'} ${action.action === 'Picked' ? 'bg-emerald-500 text-white' : 'bg-slate-700 text-slate-300'}`}>{tx(action.action === 'Picked' ? 'Pick' : 'Ban')}</span>}
               </div>;
               const team = side === 0 ? leftTeam : rightTeam;
               const path = teamMapPath(team, row.name);
               const label = tf('{0} on {1}: map statistics', team.name, row.name);
               const linkedCell = path ? <Link to={`${path}?match=${encodeURIComponent(matchId)}`} aria-label={label} title={label} className="block rounded-lg py-1 transition hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-orange-400">{cell}</Link> : cell;
               const mapPath = teamMapPath(leftTeam, row.name);
-              const mapTile = <div className="rounded-md border border-white/10 bg-cover bg-center py-2 text-sm font-black transition hover:border-orange-400/50" style={{ backgroundImage: `linear-gradient(#0b1119a0, #0b1119a0), url(/maps/${normalizeMapKey(row.name)}.png)` }}>{row.name}</div>;
+              const mapTile = <div className={`rounded-md border border-white/10 bg-cover bg-center py-2 text-sm font-black transition hover:border-orange-400/50 ${banned ? 'opacity-45' : ''}`} style={{ backgroundImage: `linear-gradient(#0b1119a0, #0b1119a0), url(/maps/${normalizeMapKey(row.name)}.png)` }}>{row.name}</div>;
               return side === 0 ? <div key={side} className="contents">{linkedCell}<div className="text-center">{mapPath ? <Link to={`${mapPath}?match=${encodeURIComponent(matchId)}`} aria-label={tf('{0} on {1}: map statistics', leftTeam.name, row.name)} className="block rounded-md focus-visible:outline-2 focus-visible:outline-orange-400">{mapTile}</Link> : mapTile}{actions.some(step => step.action === 'Decider') && <span className="mt-1 block text-xs text-amber-300">{tx('Decider')}</span>}</div></div> : <div key={side}>{linkedCell}</div>;
             })}
           </div>;
