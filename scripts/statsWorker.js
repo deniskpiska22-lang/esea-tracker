@@ -92,13 +92,16 @@ function formatError(error) {
   return error?.message || String(error);
 }
 
-function runScript(scriptPath, args = []) {
+function runScript(scriptPath, args = [], timeoutMs = 0) {
   return new Promise((resolve) => {
     const child = spawn(process.execPath, [scriptPath, ...args], {
       stdio: "inherit",
       shell: false,
       env: process.env,
     });
+
+    const timeout = timeoutMs > 0 ? setTimeout(() => child.kill("SIGKILL"), timeoutMs) : null;
+    child.once("close", () => clearTimeout(timeout));
 
     child.on("error", (error) => {
       resolve({ code: null, error: formatError(error) });
@@ -363,9 +366,9 @@ function setupRealtimeSubscription() {
 }
 
 async function main() {
-  if (process.env.MATCH_STATS_REPAIR_IDS !== undefined) {
-    const result = await runScript("scripts/autoSyncMatches.js", ["--repair-synced-map-stats"]);
-    console.log(JSON.stringify({ statsRepairWorker: "finished", childExitCode: result.code }));
+  if (process.env.MATCH_STATS_REPAIR_IDS?.trim()) {
+    void runScript("scripts/autoSyncMatches.js", ["--repair-synced-map-stats"], 600_000)
+      .then((result) => console.log(JSON.stringify({ statsRepairWorker: "finished", childExitCode: result.code })));
     // Never pass repair-only inputs to the ordinary job subprocesses.
     delete process.env.MATCH_STATS_REPAIR_IDS;
     delete process.env.MATCH_STATS_REPAIR_MODE;
