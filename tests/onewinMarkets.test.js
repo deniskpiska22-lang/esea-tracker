@@ -59,7 +59,7 @@ test('Markets links use the actual question route and preserve only the existing
   assert.equal(buildOneWinMarketUrl({ ...event, slug: 'question?p=other' }), null);
 });
 
-async function request({ country = 'AM', method = 'GET', query = {}, events = [event], fetchedAt = currentTime, data = snapshot, fail = false } = {}) {
+async function request({ country = 'US', method = 'GET', query = {}, events = [event], fetchedAt = currentTime, data = snapshot, fail = false } = {}) {
   const calls = [];
   const handler = createMarketsHandler({
     now: () => currentTime,

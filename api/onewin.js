@@ -6,7 +6,7 @@ import { AD_LANGUAGES } from '../src/lib/adLanguage.js';
 import { getOneWinConfig } from '../server/onewinSource.js';
 import { isOneWinSourceOrigin } from '../src/utils/onewinMatch.js';
 
-const OFFER_URL = 'https://1win.com/?open=register&p=g39d';
+import { ONEWIN_PARTNER_URL as OFFER_URL, oneWinPartnerUrl } from '../server/onewinReferral.js';
 export function createOneWinAdHandler({ loadConfig = getOneWinConfig } = {}) {
  return async function handler(req, res) {
   for (const name of ['Cache-Control', 'CDN-Cache-Control', 'Vercel-CDN-Cache-Control']) {
@@ -17,6 +17,9 @@ export function createOneWinAdHandler({ loadConfig = getOneWinConfig } = {}) {
   if (!['GET', 'HEAD'].includes(req.method)) return res.status(405).end('Method not allowed');
   if (!getAdPolicy(req.headers['x-vercel-ip-country']).adsEnabled) return res.status(403).end('Unavailable');
   if (req.query.kind === 'click') {
+    if (req.query.destination && req.query.destination !== 'cs2') return res.status(400).end('Unknown destination');
+    const partnerUrl = oneWinPartnerUrl(req.headers['x-vercel-ip-country']);
+    if (partnerUrl) return res.redirect(302, partnerUrl);
     if (req.query.destination === 'cs2') {
       try {
         const { sourceOrigin } = await loadConfig();

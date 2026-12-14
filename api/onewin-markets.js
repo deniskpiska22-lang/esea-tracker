@@ -1,3 +1,4 @@
+import { oneWinPartnerUrl } from '../server/onewinReferral.js';
 import { getAdPolicy } from './ad-policy.js';
 import { getOneWinConfig, getOneWinMarketEvents, getOneWinSnapshot } from '../server/onewinSource.js';
 import { buildOneWinMarketUrl, buildOneWinMarketsCategoryUrl, extractOneWinMarket, isOpenCs2Market, MARKET_LANGUAGES, MARKET_TTL_MS } from '../src/utils/onewinMarkets.js';
@@ -14,6 +15,8 @@ export function createMarketsHandler({ loadEvents = getOneWinMarketEvents, loadS
     const browse = req.query?.action === 'browse';
     if (!MARKET_LANGUAGES.includes(language) || (req.query?.action && !visit && !browse)
       || (visit && !/^[1-9]\d{0,9}$/.test(req.query?.eventId || ''))) return res.status(400).json({ market: null });
+    const partnerUrl = oneWinPartnerUrl(req.headers['x-vercel-ip-country']);
+    if ((visit || browse) && partnerUrl) return res.redirect(302, partnerUrl);
     try {
       if (browse) {
         const target = buildOneWinMarketsCategoryUrl((await loadConfig()).sourceOrigin);

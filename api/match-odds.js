@@ -1,6 +1,7 @@
 import { getPariLine, selectPariFeatured, selectPariMatchOdds } from '../server/pariSource.js';
 import process from 'node:process';
 import { createClient } from '@supabase/supabase-js';
+import { oneWinPartnerUrl } from '../server/onewinReferral.js';
 import { getAdPolicy } from './ad-policy.js';
 import { getOneWinEvents, getOneWinSnapshot } from '../server/onewinSource.js';
 import { buildOneWinMatchUrl, extractOneWinWinner, findOneWinMatch, isOddsMatchActive, orientOneWinOdds, normalizeOddsTeam, sameOneWinPair, ONEWIN_ODDS_TTL_MS } from '../src/utils/onewinMatch.js';
@@ -12,7 +13,7 @@ function tournamentPriority(event) {
   return /esea-advanced/i.test(slug) ? 1 : 0;
 }
 
-async function featuredOdds(match, { loadEvents, loadSnapshot, now }) {
+async function featuredOdds(match, { loadEvents, loadSnapshot, now, partnerUrl }) {
   const start = now();
   const events = await loadEvents('prematch');
   const seen = new Set();
@@ -40,7 +41,7 @@ async function featuredOdds(match, { loadEvents, loadSnapshot, now }) {
     const startsAt = Number(event.startAt) * 1000;
     const validForMs = Math.min(ONEWIN_ODDS_TTL_MS - (now() - snapshot.value?.fetchedAt), startsAt - now());
     if (!prices || !(validForMs > 0 && validForMs <= ONEWIN_ODDS_TTL_MS)) return [];
-    return [{ eventId: event.id, startsAt, validForMs, href: buildOneWinMatchUrl(event),
+    return [{ eventId: event.id, startsAt, validForMs, href: partnerUrl || buildOneWinMatchUrl(event),
       team1: { name: event.homeTeam.name, price: prices.home },
       team2: { name: event.awayTeam.name, price: prices.away } }];
   }).slice(0, 2);
@@ -61,6 +62,8 @@ export function createMatchOddsHandler({ loadMatch, loadEvents = getOneWinEvents
     const id = req.query?.matchId;
     if (typeof id !== 'string' || !/^(?:1-)?[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)) return res.status(400).json({ odds: null });
     if (req.query.action && !['visit', 'featured', 'pari-featured', 'pari-match'].includes(req.query.action)) return res.status(400).json({ odds: null });
+    const partnerUrl = oneWinPartnerUrl(policy.country);
+    if (!pari && req.query.action === 'visit' && partnerUrl) return res.redirect(302, partnerUrl);
     try {
       const match = await loadMatch(id);
       if (pari && !pariFeatured) {
@@ -71,7 +74,7 @@ export function createMatchOddsHandler({ loadMatch, loadEvents = getOneWinEvents
         return res.status(200).json({ featured: match ? selectPariFeatured(await loadPari(), match, now()) : [] });
       }
       if (req.query.action === 'featured') {
-        return res.status(200).json({ featured: match ? await featuredOdds(match, { loadEvents, loadSnapshot, now }) : [] });
+        return res.status(200).json({ featured: match ? await featuredOdds(match, { loadEvents, loadSnapshot, now, partnerUrl }) : [] });
       }
       if (!match || !isOddsMatchActive(match)) return res.status(200).json({ odds: null });
       const live = !['SCHEDULED', 'MATCH_STATUS_SCHEDULED'].includes(String(match.status).toUpperCase());
