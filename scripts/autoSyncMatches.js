@@ -4606,6 +4606,7 @@ async function repairSyncedMapStats() {
     const stored = Array.isArray(match?.map_scores) ? match.map_scores.length : 0;
     let outcome = "not-eligible";
     let source = null;
+    let verifiedMaps = null;
     try {
       if (match && expected && stored < expected &&
           match.team1_id && match.team2_id && match.updated_at) {
@@ -4624,6 +4625,7 @@ async function repairSyncedMapStats() {
           outcome = "full-paired-stats-unavailable";
         } else {
           assertStatsBelongToMatch({ match, mapScores: maps, statsTeams: teams });
+          verifiedMaps = maps.map(({ map, team1_score, team2_score }) => [map, team1_score, team2_score]);
           outcome = "verified-no-write";
           if (mode === "write") {
             const now = new Date().toISOString();
@@ -4640,7 +4642,7 @@ async function repairSyncedMapStats() {
     } catch {
       outcome = "source-or-validation-failed";
     }
-    console.log(JSON.stringify({ statsRepair: id, mode, outcome, source, stored, expected }));
+    console.log(JSON.stringify({ statsRepair: id, mode, outcome, source, stored, expected, verifiedMaps }));
   }
 }
 
