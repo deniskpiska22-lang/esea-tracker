@@ -59,11 +59,10 @@ test('Markets links use the actual question route and preserve only the existing
   assert.equal(buildOneWinMarketUrl({ ...event, slug: 'question?p=other' }), null);
 });
 
-async function request({ country = 'US', method = 'GET', query = {}, events = [event], fetchedAt = currentTime, data = snapshot, fail = false } = {}) {
+async function request({ country = 'BR', method = 'GET', query = {}, events = [event], fetchedAt = currentTime, data = snapshot, fail = false } = {}) {
   const calls = [];
   const handler = createMarketsHandler({
     now: () => currentTime,
-    loadConfig: async () => { calls.push(['config']); return { sourceOrigin: event.sourceOrigin }; },
     loadEvents: async language => { calls.push(['events', language]); if (fail) throw Error('unavailable'); return events; },
     loadSnapshot: async (id, language) => { calls.push(['snapshot', id, language]); return { data, fetchedAt }; },
   });
@@ -97,7 +96,7 @@ test('every site language reaches both localized source calls without a cross-la
 });
 
 test('regional and invalid request checks happen before any public source reads', async () => {
-  for (const country of ['RU', '', undefined, 'XX']) {
+  for (const country of ['RU', '', undefined, 'XX', 'US', 'DE', 'ES', 'GB', 'HU', 'QA']) {
     const res = await request({ country: country || '' });
     assert.equal(res.body.market, null);
     assert.deepEqual(res.calls, []);
@@ -117,25 +116,15 @@ test('stale, future, suspended, missing and unavailable sources leave the native
   ]) assert.equal((await request(options)).body.market, null);
 });
 
-test('visits revalidate the chosen event and cannot override the destination or referral', async () => {
-  const res = await request({ query: { action: 'visit', eventId: String(event.id), lang: 'en', url: 'https://evil.example', p: 'other' } });
-  assert.equal(res.code, 302);
-  assert.equal(res.href, buildOneWinMarketUrl(event));
-  for (const options of [
-    { query: { action: 'visit', eventId: String(event.id + 1) } },
-    { query: { action: 'visit', eventId: String(event.id) }, fetchedAt: currentTime - 65_000 },
-  ]) {
-    const fallback = await request(options);
-    assert.equal(fallback.code, 302);
-    assert.equal(fallback.href, buildOneWinMarketsCategoryUrl(event.sourceOrigin));
+test('Markets visits and browse use only the eligible partner URL', async () => {
+  for (const query of [{ action: 'visit', eventId: String(event.id) }, { action: 'browse' }]) {
+    const res = await request({ query: { ...query, lang: 'en', url: 'https://evil.example', p: 'other', country: 'US' } });
+    assert.equal(res.code, 302);
+    assert.equal(res.href, 'https://1win.com/?open=register&p=g39d');
+    assert.deepEqual(res.calls, []);
+    const blocked = await request({ country: 'US', query: { ...query, country: 'BR' } });
+    assert.equal(blocked.href, undefined);
+    assert.deepEqual(blocked.calls, []);
   }
-});
-
-test('the generic fallback opens only the fixed CS2 Markets category with the same referral', async () => {
-  const res = await request({ query: { action: 'browse', lang: 'en', url: 'https://evil.example', p: 'other' } });
-  assert.equal(res.code, 302);
-  assert.equal(res.href, 'https://one-vv8346.com/betting/markets/cybersport-2037/counter-strike-46323?p=g39d');
-  assert.deepEqual(res.calls, [['config']]);
   assert.equal(buildOneWinMarketsCategoryUrl('https://evil.example'), null);
-  assert.deepEqual((await request({ country: 'RU', query: { action: 'browse' } })).calls, []);
 });
