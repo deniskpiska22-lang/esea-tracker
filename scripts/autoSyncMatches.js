@@ -3753,9 +3753,25 @@ async function syncFinishedLineups() {
   };
 }
 
+function expectedSeriesMapCount(match) {
+  if (match.team1_score == null || match.team2_score == null) return null;
+  const firstWins = Number(match.team1_score);
+  const secondWins = Number(match.team2_score);
+  const bestOf = Number(match.best_of);
+  const total = firstWins + secondWins;
+  // Legacy BO1 rows can contain round scores rather than map wins.
+  if (![firstWins, secondWins, bestOf].every(Number.isInteger) ||
+      firstWins < 0 || secondWins < 0 || total < 1 || total > bestOf) {
+    return null;
+  }
+  return total;
+}
+
 async function fetchFinishedMatchStats(
-  matchId
+  match
 ) {
+  const matchId = match.id;
+  const expectedMapCount = expectedSeriesMapCount(match);
   /*
    * Основной источник: официальный Data API v4.
    * Не требует cookie, не блокируется Cloudflare
@@ -3819,7 +3835,8 @@ async function fetchFinishedMatchStats(
 
   if (
     !officialRounds.length ||
-    !officialPlayerStats
+    !officialPlayerStats ||
+    (expectedMapCount !== null && officialRounds.length < expectedMapCount)
   ) {
     try {
       const internalPayload =
@@ -3846,6 +3863,16 @@ async function fetchFinishedMatchStats(
         error.message
       );
     }
+  }
+
+  // Prefer a complete, internally consistent fallback pair over partial official data.
+  if (
+    expectedMapCount !== null &&
+    officialRounds.length < expectedMapCount &&
+    internalRounds.length === expectedMapCount &&
+    internalPlayerStats
+  ) {
+    return { source: "stats-v3", rounds: internalRounds, playerStats: internalPlayerStats };
   }
 
   /*
@@ -3958,6 +3985,7 @@ async function syncFinishedMapStats() {
         "team2_score",
         "winner_id",
         "finished_at",
+        "map_scores",
       ].join(",")
     )
     .in("status", [
@@ -4001,12 +4029,27 @@ async function syncFinishedMapStats() {
       );
 
       const statsResult =
-        await fetchFinishedMatchStats(match.id);
+        await fetchFinishedMatchStats(match);
 
       const mapScores = mapsForMatch(
         statsResult.rounds,
         match
       );
+
+      const expectedMapCount = expectedSeriesMapCount(match);
+      const storedMapCount = Array.isArray(match.map_scores) ? match.map_scores.length : 0;
+      if (
+        (expectedMapCount !== null && mapScores.length !== expectedMapCount) ||
+        mapScores.length < storedMapCount
+      ) {
+        // Leave any stored stats intact; the stat job owns bounded retries.
+        empty += 1;
+        console.warn(
+          `Match stats incomplete ${match.id}: received ${mapScores.length} maps, ` +
+          `expected ${expectedMapCount ?? "unknown"}, stored ${storedMapCount}`
+        );
+        return;
+      }
 
       const firstMap = mapScores[0] || null;
 
@@ -4204,7 +4247,7 @@ async function syncFinishedMapStats() {
               ...statsResult.playerStats,
               maps: correctedMapScores,
             }
-          : null,
+          : undefined,
 
         stats_synced:
           hasMaps && hasPlayerStats,
@@ -4218,15 +4261,16 @@ async function syncFinishedMapStats() {
           new Date().toISOString(),
       };
 
-      const { error: updateError } =
-  await supabase
-    .from("matches")
-    .update(patch)
-    .eq("id", match.id);
+      const { data: updated, error: updateError } = await supabase
+        .from("matches")
+        .update(patch)
+        .eq("id", match.id)
+        .eq("stats_synced", false)
+        .eq("stats_unavailable", false)
+        .select("id");
 
-if (updateError) {
-  throw updateError;
-}
+      if (updateError) throw updateError;
+      if (!updated?.length) return; // Another worker already finalized the row.
 
 if (hasPlayerStats && RUN_PLAYER_SYNC) {
   try {
