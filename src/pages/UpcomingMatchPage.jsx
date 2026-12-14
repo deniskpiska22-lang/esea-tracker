@@ -242,6 +242,8 @@ function normalizeDatabaseMatch(row) {
         ? rawMapScores
         : [],
 
+    vetoSteps: parseJsonValue(row.veto_steps, []),
+
     playerStats:
       rawPlayerStats &&
       typeof rawPlayerStats === "object"
@@ -2008,6 +2010,7 @@ function UpcomingMatchPage() {
               rightTeam={{ ...displayTeam2, logo: rightLocalTeam?.logo || displayTeam2.logo }}
               leftMatches={leftAllMatches}
               rightMatches={rightAllMatches}
+              vetoSteps={Array.isArray(liveData?.vetoSteps) ? liveData.vetoSteps : []}
               loading={leftStatsLoading || rightStatsLoading}
               error={Boolean(leftStatsError || rightStatsError)}
             />
