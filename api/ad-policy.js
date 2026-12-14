@@ -1,10 +1,12 @@
+import { oneWinPartnerUrl } from '../server/onewinReferral.js';
+
 // Railway provides country from the connecting IP, independently of browser language.
 export function getAdPolicy(countryHeader) {
   const country = typeof countryHeader === "string" ? countryHeader.trim().toUpperCase() : "";
   const knownCountry = /^[A-Z]{2}$/.test(country) && !["XX", "ZZ", "T1"].includes(country);
   return {
     // Keep this existing field scoped to 1win (including its server-side endpoints).
-    adsEnabled: knownCountry && country !== "RU",
+    adsEnabled: knownCountry && oneWinPartnerUrl(country) !== null,
     pariEnabled: knownCountry && country === "RU",
     country: knownCountry ? country : null,
   };
