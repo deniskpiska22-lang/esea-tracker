@@ -92,9 +92,9 @@ function formatError(error) {
   return error?.message || String(error);
 }
 
-function runScript(scriptPath) {
+function runScript(scriptPath, args = []) {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, [scriptPath], {
+    const child = spawn(process.execPath, [scriptPath, ...args], {
       stdio: "inherit",
       shell: false,
       env: process.env,
@@ -363,6 +363,15 @@ function setupRealtimeSubscription() {
 }
 
 async function main() {
+  if (process.env.MATCH_STATS_REPAIR_IDS !== undefined) {
+    const result = await runScript("scripts/autoSyncMatches.js", ["--repair-synced-map-stats"]);
+    console.log(JSON.stringify({ statsRepairWorker: "finished", childExitCode: result.code }));
+    // Stay idle without a Railway restart loop while this one-shot setting is present.
+    // Remove the variable and redeploy to resume the ordinary stats worker.
+    setInterval(() => {}, 60_000);
+    return;
+  }
+
   console.log(
     `[stats-worker] starting — fallback_poll=${FALLBACK_POLL_INTERVAL_MS}ms ` +
       `backfill_every=${BACKFILL_EVERY_N_CYCLES} cycles`
