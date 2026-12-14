@@ -228,3 +228,14 @@ remain private/no-store so one visitor's destination cannot be cached for anothe
 Validation: `node --test tests/onewin*.test.js tests/adPolicy*.test.js` (64 tests),
 including all 69 GEOs across five click routes, the full fifteen-country crypto
 list, tampered query parameters, source outages, featured prices and RU guards.
+
+### Map comparison after veto
+
+The live map-comparison table follows series order: chronological picks, decider,
+then bans from latest to earliest. Pick/Ban markers sit on the choosing team's
+outer edge and banned rows are dimmed. Radar axes retain fixed map-pool order,
+and metric switches do not reorder the series. Without veto, table pool order
+is preserved. The upcoming page also passes any stored veto to the shared panel.
+Validation: 25 map comparison/result/history tests, rendered component checks,
+ESLint for changed helper/component/tests, and production build. UpcomingMatchPage
+retains two existing react-hooks/set-state-in-effect findings from its base file.
