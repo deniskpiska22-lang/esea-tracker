@@ -13,25 +13,25 @@ const response = () => ({ code: 200, headers: {}, setHeader(k,v) { this.headers[
 const request = (country,query) => ({ method:'GET', headers:{'x-vercel-ip-country':country}, query });
 const matchId = '1-01234567-89ab-cdef-0123-456789abcdef';
 
-test('all 69 supplied non-Russian GEOs use the exact supplied partner-program URL', () => {
-  assert.equal(ONEWIN_PARTNER_COUNTRIES.length, 69);
-  assert.equal(new Set(ONEWIN_PARTNER_COUNTRIES).size, 69);
+test('all 41 eligible supplied GEOs use the exact supplied partner-program URL', () => {
+  assert.equal(ONEWIN_PARTNER_COUNTRIES.length, 41);
+  assert.equal(new Set(ONEWIN_PARTNER_COUNTRIES).size, 41);
   for (const country of ONEWIN_PARTNER_COUNTRIES) {
     assert.equal(oneWinPartnerUrl(country), 'https://1win.com/?open=register&p=g39d');
     assert.equal(oneWinPartnerUrl(` ${country.toLowerCase()} `), ONEWIN_PARTNER_URL);
   }
   for (const code of ['HU','GR','IE','IT','SK','SI','PL','RO','BG','EE','FI','HR','CZ','LV','LU']) {
-    assert.ok(ONEWIN_PARTNER_COUNTRIES.includes(code));
+    assert.equal(oneWinPartnerUrl(code), null);
   }
-  for (const code of ['RU','DE','FR','GB',null,undefined,'XX',['HU']]) assert.equal(oneWinPartnerUrl(code),null);
+  for (const code of ['RU','DE','ES','GB','US','UA','TR','MX','TH','KH','MY','PH','KR','JP','QA','AE','MO','ID','FR',null,undefined,'XX',['HU']]) assert.equal(oneWinPartnerUrl(code),null);
 });
 
 test('banner, CS2 fallback, matched odds and legacy Markets clicks share the official link for every supplied GEO', async () => {
   let reads=0;
   const unavailable = async () => { reads++; throw Error('source unavailable'); };
-  const ad=createOneWinAdHandler({loadConfig:unavailable});
+  const ad=createOneWinAdHandler();
   const odds=createMatchOddsHandler({loadMatch:unavailable});
-  const markets=createMarketsHandler({loadConfig:unavailable,loadEvents:unavailable});
+  const markets=createMarketsHandler({loadEvents:unavailable});
   const routes = [
     [ad,{kind:'click'}], [ad,{kind:'click',destination:'cs2'}],
     [odds,{matchId,action:'visit'}], [markets,{action:'browse'}],
@@ -53,9 +53,11 @@ test('Russian and unknown GEO guards and request validation remain ahead of part
   const ad=createOneWinAdHandler();
   const odds=createMatchOddsHandler({loadMatch:async()=>{throw Error('must not read');}});
   const markets=createMarketsHandler();
-  for (const country of ['RU','ru',' RU ','','XX']) {
+  for (const country of ['RU','ru',' RU ','','XX','DE','ES','GB','US','TR','HU','QA', ['BR'], 'BR, US']) {
     const res=response(); await ad(request(country,{kind:'click',country:'HU'}),res);
     assert.equal(res.code,403); assert.equal(res.location,undefined);
+    const image=response(); await ad(request(country,{kind:'image',lang:'en',country:'BR'}),image);
+    assert.equal(image.code,403);
     for (const [handle,query] of [[odds,{matchId,action:'visit'}],[markets,{action:'browse'}]]) {
       const result=response(); await handle(request(country,query),result); assert.equal(result.location,undefined);
     }
@@ -63,8 +65,8 @@ test('Russian and unknown GEO guards and request validation remain ahead of part
   assert.deepEqual(getAdPolicy('RU'),{adsEnabled:false,pariEnabled:true,country:'RU'});
   for (const [handle,query] of [[ad,{kind:'click',destination:'https://evil.example'}],
     [odds,{matchId:'bad',action:'visit'}],[markets,{action:'visit',eventId:'bad'}]]) {
-    const res=response(); await handle(request('HU',query),res); assert.equal(res.code,400);
-    const post=response(); await handle({...request('HU',query),method:'POST'},post); assert.equal(post.code,405);
+    const res=response(); await handle(request('BR',query),res); assert.equal(res.code,400);
+    const post=response(); await handle({...request('BR',query),method:'POST'},post); assert.equal(post.code,405);
   }
 });
 
@@ -74,7 +76,7 @@ test('featured odds keep source prices but use the approved partner link for lis
   const future={...event,startAt:(now+60000)/1000};
   const handler=createMatchOddsHandler({now:()=>now,loadMatch:async()=>({}),loadEvents:async()=>[future],
     loadSnapshot:async()=>({data:snapshot,fetchedAt:now})});
-  const res=response(); await handler(request('PL',{matchId,action:'featured'}),res);
+  const res=response(); await handler(request('BR',{matchId,action:'featured'}),res);
   assert.equal(res.body.featured.length,1);
   assert.equal(res.body.featured[0].href,ONEWIN_PARTNER_URL);
   assert.ok(res.body.featured[0].team1.price>1);

@@ -130,11 +130,12 @@ test('public response cache expires, varies by query, and excludes auth and no-s
 });
 
 test('GEO policy uses only trusted Railway IP, ignores spoofed countries, and is never cached', async t => {
-  const lookup = ip => ip === '1.2.3.4' ? { country: 'RU' } : ip === '5.6.7.8' ? { country: 'US' } : null;
+  const lookup = ip => ip === '1.2.3.4' ? { country: 'RU' } : ip === '5.6.7.8' ? { country: 'US' } : ip === '8.8.8.8' ? { country: 'BR' } : null;
   const base = await fixture(t, { handlers: { 'ad-policy': adPolicy }, geoOptions: { trustRailway: true, lookup } });
-  const get = async ip => (await fetch(base + '/api/ad-policy', { headers: { 'x-real-ip': ip, 'x-vercel-ip-country': 'DE', 'cf-ipcountry': 'DE' } })).json();
+  const get = async ip => (await fetch(base + '/api/ad-policy', { headers: { 'x-real-ip': ip, 'x-vercel-ip-country': 'BR', 'cf-ipcountry': 'BR' } })).json();
   assert.deepEqual(await get('1.2.3.4'), { adsEnabled: false, pariEnabled: true, country: 'RU' });
-  assert.deepEqual(await get('5.6.7.8'), { adsEnabled: true, pariEnabled: false, country: 'US' });
+  assert.deepEqual(await get('5.6.7.8'), { adsEnabled: false, pariEnabled: false, country: 'US' });
+  assert.deepEqual(await get('8.8.8.8'), { adsEnabled: true, pariEnabled: false, country: 'BR' });
   assert.deepEqual(await get('invalid'), { adsEnabled: false, pariEnabled: false, country: null });
   assert.equal(requestCountry({ headers: { 'x-real-ip': '1.2.3.4' }, socket: { remoteAddress: '::ffff:5.6.7.8' } }, { trustRailway: false, lookup }), 'US');
 });

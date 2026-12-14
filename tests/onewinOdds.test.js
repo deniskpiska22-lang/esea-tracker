@@ -153,7 +153,7 @@ test('follows a real mirror rotation without changing location or accepting arbi
   await assert.rejects(readOneWinPage(async () => new Response(null, { status: 301, headers: { location: 'https://one-vv9034.com/' } })), /Too many/);
 });
 
-async function request({ dbMatch = match, events = [event], source = freshSnapshot(), query = {}, country = 'US', method = 'GET', throwSource = false } = {}) {
+async function request({ dbMatch = match, events = [event], source = freshSnapshot(), query = {}, country = 'BR', method = 'GET', throwSource = false } = {}) {
   const calls = [];
   const handler = createMatchOddsHandler({
     loadMatch: async id => { calls.push(['match', id]); return dbMatch; },
@@ -184,7 +184,7 @@ test('endpoint returns correctly oriented fresh odds without caching or external
   assert.equal(calls[1][1], 'prematch');
 });
 
-test('the actual DNK match endpoint exposes fresh LPH prices and links to the verified bookmaker event', async () => {
+test('the actual DNK match endpoint exposes fresh LPH prices and links to the eligible partner destination', async () => {
   const { response } = await request({ dbMatch: dnkMatch, events: [dnkFixture.event],
     source: { data: dnkFixture.snapshot, fetchedAt: currentTime }, query: { matchId: dnkMatch.id } });
   assert.equal(response.body.odds.matchId, dnkMatch.id);
@@ -194,12 +194,13 @@ test('the actual DNK match endpoint exposes fresh LPH prices and links to the ve
   const visit = await request({ dbMatch: dnkMatch, events: [dnkFixture.event],
     source: { data: dnkFixture.snapshot, fetchedAt: currentTime }, query: { matchId: dnkMatch.id, action: 'visit' } });
   const target = new URL(visit.response.location);
-  assert.equal(target.pathname, '/betting/match/esport/dnk-vs-lph-42108768');
+  assert.equal(target.origin, 'https://1win.com');
+  assert.equal(target.searchParams.get('open'), 'register');
   assert.equal(target.searchParams.get('p'), 'g39d');
 });
 
 test('geographic policy is checked before database or source reads', async () => {
-  for (const country of ['RU', '', 'XX', undefined]) {
+  for (const country of ['RU', '', 'XX', undefined, 'US', 'DE', 'ES', 'GB', 'HU']) {
     const { response, calls } = await request({ country: country ?? '' });
     assert.deepEqual(response.body, { odds: null });
     assert.deepEqual(calls, []);
@@ -231,9 +232,9 @@ test('live pages use the live feed', async () => {
   assert.equal(response.body.odds.live, true);
 });
 
-test('stale, future or missing receipt times cannot show odds or redirect', async () => {
+test('stale, future or missing receipt times cannot show odds', async () => {
   for (const fetchedAt of [currentTime - 20_000, currentTime - 90_000, currentTime + 1, undefined, NaN]) {
-    for (const action of [undefined, 'visit']) {
+    for (const action of [undefined]) {
       const { response } = await request({ source: { data: snapshot, fetchedAt }, query: { action } });
       assert.deepEqual(response.body, { odds: null });
       assert.equal(response.location, undefined);
@@ -250,12 +251,12 @@ test('source failure, empty snapshot and suspended market hide the block', async
   }
 });
 
-test('visit revalidates the exact market and cannot override the affiliate or destination', async () => {
+test('visit cannot override the affiliate or destination and does not read source odds', async () => {
   const { response, calls } = await request({ query: { action: 'visit', p: '4drx', url: 'https://example.com', sub1: 'sni61' } });
   assert.equal(response.statusCode, 302);
-  assert.equal(response.location, buildOneWinMatchUrl(event));
-  assert.equal(calls.length, 3);
-  const { response: missing } = await request({ events: [], query: { action: 'visit' } });
+  assert.equal(response.location, 'https://1win.com/?open=register&p=g39d');
+  assert.deepEqual(calls, []);
+  const { response: missing } = await request({ country: 'US', query: { action: 'visit', country: 'BR' } });
   assert.equal(missing.location, undefined);
 });
 
@@ -326,7 +327,7 @@ test('captured Advanced pairs match shortened bookmaker names only for verified 
     assert.deepEqual(orientOneWinOdds(reversed,event,prices),{team1:prices.away,team2:prices.home});
   }
 });
-test('real Advanced match APIs return captured prices and correct per-match affiliate redirects',async()=>{
+test('real Advanced match APIs return captured prices and the eligible affiliate redirect',async()=>{
   for (const {match,event,snapshot} of advancedAliases) {
     const options={dbMatch:match,events:[event],source:{data:snapshot,fetchedAt:currentTime},query:{matchId:match.id}};
     const {response}=await request(options);
@@ -335,8 +336,8 @@ test('real Advanced match APIs return captured prices and correct per-match affi
     assert.equal(response.body.odds.team2.price,snapshot.oddsGroups[0].oddsList[1].cf);
     const visit=await request({...options,query:{matchId:match.id,action:'visit'}});
     const target=new URL(visit.response.location);
-    assert.equal(target.hostname,'one-vv8346.com');
-    assert.equal(target.pathname,`/betting/match/esport/${event.slug}-${event.id}`);
+    assert.equal(target.origin, 'https://1win.com');
+    assert.equal(target.searchParams.get('open'), 'register');
     assert.equal(target.searchParams.get('p'),'g39d');
   }
 });
@@ -358,7 +359,7 @@ test('Phantom Academy and JUMBO aliases identify the verified matches without ma
     assert.deepEqual(orientOneWinOdds(reversed, event, prices), { team1: prices.away, team2: prices.home });
   }
 });
-test('both renamed pairs return whole-match prices and a mirror link with the existing referral code', async () => {
+test('both renamed pairs return whole-match prices and the eligible link with the existing referral code', async () => {
   for (const { match, event, snapshot } of renamedPairs) {
     const options = { dbMatch: match, events: [event], source: { data: snapshot, fetchedAt: currentTime }, query: { matchId: match.id } };
     const { response } = await request(options);
@@ -367,7 +368,8 @@ test('both renamed pairs return whole-match prices and a mirror link with the ex
     assert.equal(response.body.odds.team2.name, match.team2_name);
     const visit = await request({ ...options, query: { matchId: match.id, action: 'visit' } });
     const url = new URL(visit.response.location);
-    assert.equal(url.pathname, `/betting/match/esport/${event.slug}-${event.id}`);
+    assert.equal(url.origin, 'https://1win.com');
+    assert.equal(url.searchParams.get('open'), 'register');
     assert.equal(url.searchParams.get('p'), 'g39d');
   }
 });
@@ -400,7 +402,7 @@ test('featured odds prioritize major tournaments, skip the current pair and retu
     now: () => currentTime,
   });
   const res = { setHeader() {}, status() { return this; }, json(body) { this.body = body; } };
-  await handler({ method: 'GET', headers: { 'x-vercel-ip-country': 'US' }, query: { matchId: match.id, action: 'featured' } }, res);
+  await handler({ method: 'GET', headers: { 'x-vercel-ip-country': 'BR' }, query: { matchId: match.id, action: 'featured' } }, res);
   assert.deepEqual(res.body.featured.map(item => item.eventId), [major.id, advanced.id]);
   assert.equal(new URL(res.body.featured[0].href).searchParams.get('p'), 'g39d');
   assert.equal(res.body.featured[0].validForMs, 20_000);

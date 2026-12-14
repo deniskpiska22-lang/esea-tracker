@@ -41,7 +41,7 @@ async function featuredOdds(match, { loadEvents, loadSnapshot, now, partnerUrl }
     const startsAt = Number(event.startAt) * 1000;
     const validForMs = Math.min(ONEWIN_ODDS_TTL_MS - (now() - snapshot.value?.fetchedAt), startsAt - now());
     if (!prices || !(validForMs > 0 && validForMs <= ONEWIN_ODDS_TTL_MS)) return [];
-    return [{ eventId: event.id, startsAt, validForMs, href: partnerUrl || buildOneWinMatchUrl(event),
+    return [{ eventId: event.id, startsAt, validForMs, href: partnerUrl,
       team1: { name: event.homeTeam.name, price: prices.home },
       team2: { name: event.awayTeam.name, price: prices.away } }];
   }).slice(0, 2);
@@ -63,7 +63,7 @@ export function createMatchOddsHandler({ loadMatch, loadEvents = getOneWinEvents
     if (typeof id !== 'string' || !/^(?:1-)?[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)) return res.status(400).json({ odds: null });
     if (req.query.action && !['visit', 'featured', 'pari-featured', 'pari-match'].includes(req.query.action)) return res.status(400).json({ odds: null });
     const partnerUrl = oneWinPartnerUrl(policy.country);
-    if (!pari && req.query.action === 'visit' && partnerUrl) return res.redirect(302, partnerUrl);
+    if (!pari && req.query.action === 'visit') return partnerUrl ? res.redirect(302, partnerUrl) : res.status(200).json({ odds: null });
     try {
       const match = await loadMatch(id);
       if (pari && !pariFeatured) {
@@ -86,7 +86,6 @@ export function createMatchOddsHandler({ loadMatch, loadEvents = getOneWinEvents
       const validForMs = ONEWIN_ODDS_TTL_MS - (now() - snapshot.fetchedAt);
       const target = buildOneWinMatchUrl(event);
       if (!prices || !target || !Number.isFinite(validForMs) || validForMs <= 0 || validForMs > ONEWIN_ODDS_TTL_MS) return res.status(200).json({ odds: null });
-      if (req.query.action === 'visit') return res.redirect(302, target);
       const oriented = orientOneWinOdds(match, event, prices);
       return res.status(200).json({ odds: {
         matchId: match.id, eventId: event.id, provider: '1win', live,
