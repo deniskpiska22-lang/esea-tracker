@@ -1,3 +1,5 @@
+import PlayerEditsPanel from './PlayerEditsPanel.jsx';
+import { accountCopy } from '../../i18n/playerAccount.js';
 import { favoriteTeamByKey } from '../../utils/favoriteTeams.js';
 import { useCallback, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -19,6 +21,7 @@ import { useAdminQuery, pageIndex } from './useAdminQuery.js';
 const SECTIONS = [
   { id: 'overview', label: 'Overview', icon: FiGrid, description: 'Your site at a glance.' },
   { id: 'traffic', label: 'Site traffic', icon: FiActivity, description: 'Live visitors and daily audience.' },
+  { id: 'player-edits', label: accountCopy('queue'), icon: FiCheckCircle, description: accountCopy('moderation') },
   { id: 'users', label: 'Users', icon: FiUsers, description: 'Community accounts and favorite teams.' },
   { id: 'teams', label: 'Teams', icon: FiShield, description: 'Descriptions, social links and player photos.' },
   { id: 'forum', label: 'Forum', icon: FiMessageSquare, description: 'Reports, discussions and moderation.' },
@@ -37,7 +40,7 @@ export default function AdminWorkspace({ teams, profile, preview = false }) {
   const { data, error, loading, refreshing, refresh } = useAdminResource(load, { pollMs: section === 'overview' || section === 'system' ? 60_000 : 0 });
   const snapshot = data || EMPTY;
   const navigate = id => { if (id === section) return; if (document.querySelector('[data-admin-dirty="true"]') && !window.confirm(tx('Discard unsaved changes?'))) return; const next = new URLSearchParams(params); next.set('section', id); setParams(next); };
-  const groups = [['Analytics', ['overview', 'traffic']], ['Management', ['users', 'teams', 'forum', 'news']], ['Operations', ['demos', 'system']]];
+  const groups = [['Analytics', ['overview', 'traffic']], ['Management', ['users', 'player-edits', 'teams', 'forum', 'news']], ['Operations', ['demos', 'system']]];
   const unhealthy = (snapshot.workers || []).filter(worker => ['stale', 'error'].includes(workerHealth(worker))).length;
   return <main className="admin-workspace"><div className="admin-frame">
     <aside className="admin-sidebar"><Link to={preview ? '/admin/preview' : '/admin'} className="admin-brand"><span className="admin-brand-icon">ET<span>↗</span></span><span>ESEA Tracker<small>{tx('Admin workspace')}</small></span></Link>
@@ -51,6 +54,7 @@ export default function AdminWorkspace({ teams, profile, preview = false }) {
       <div className="admin-content"><Notice error>{error && tx('Could not load overview. Other sections remain available.')}</Notice>
         {section === 'overview' && <Overview snapshot={snapshot} loading={loading} navigate={navigate} />}
         {section === 'traffic' && <TrafficPanel />}
+        {section === 'player-edits' && <PlayerEditsPanel preview={preview} />}
         {section === 'users' && <Users teams={teams} />}
         {section === 'teams' && <Teams teams={teams} />}
         {section === 'forum' && <ForumPanel />}

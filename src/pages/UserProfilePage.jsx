@@ -1,3 +1,4 @@
+import PlayerAccountPanel from '../components/account/PlayerAccountPanel.jsx';
 import { useUserTimeSettings } from '../hooks/useUserTimeSettings.js';
 import { favoriteTeamByKey } from "../utils/favoriteTeams.js";
 import CountryFlag from "../components/CountryFlag.jsx";
@@ -249,6 +250,8 @@ function EmptyState({
 
 export default function UserProfilePage() {
   useUserTimeSettings();
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 60000); return () => clearInterval(timer); }, []);
   const { teams } = useTeamCatalog();
   const { tr, language } = useLanguage();
   const { username } = useParams();
@@ -434,7 +437,9 @@ export default function UserProfilePage() {
     }, [username, tr]);
 
   useEffect(() => {
-    loadProfileData();
+    let active = true;
+    queueMicrotask(() => { if (active) loadProfileData(); });
+    return () => { active = false; };
   }, [loadProfileData]);
 
   const favoriteTeam = useMemo(() => favoriteTeamByKey(teams, profile?.favorite_team_slug), [teams, profile]);
@@ -518,12 +523,12 @@ export default function UserProfilePage() {
     return Math.max(
       0,
       Math.floor(
-        (Date.now() -
+        (now -
           createdAt.getTime()) /
           86400000
       )
     );
-  }, [profile?.created_at]);
+  }, [profile, now]);
 
   if (loading || authLoading) {
     return (
@@ -582,13 +587,13 @@ export default function UserProfilePage() {
     <main className="min-h-screen bg-[#060a0f] px-4 py-6 text-white md:px-8 md:py-10">
       <div className="mx-auto max-w-[1320px]">
         <section className="overflow-hidden rounded-[32px] border border-white/[0.08] bg-[#0a1018] shadow-[0_32px_110px_rgba(0,0,0,0.45)]">
-          <div className="relative h-48 overflow-hidden bg-[linear-gradient(115deg,#aa3f10_0%,#672817_28%,#24191b_58%,#0c1520_100%)] md:h-60">
+          <div className="relative h-28 overflow-hidden bg-[linear-gradient(115deg,#aa3f10_0%,#672817_28%,#24191b_58%,#0c1520_100%)] md:h-36">
             <div className="absolute inset-0 opacity-20 [background-image:linear-gradient(rgba(255,255,255,.04)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.04)_1px,transparent_1px)] [background-size:34px_34px]" />
             <div className="absolute -left-20 top-10 h-56 w-56 rounded-full bg-orange-400/20 blur-3xl" />
           </div>
 
           <div className="px-5 pb-8 md:px-8">
-            <div className="-mt-20 grid gap-6 xl:grid-cols-[180px_minmax(0,1fr)_auto] xl:items-start">
+            <div className="-mt-14 grid gap-6 xl:grid-cols-[180px_minmax(0,1fr)_auto] xl:items-start">
               <div className="relative z-10">
                 {profile.avatar_url ? (
                   <img
@@ -603,7 +608,7 @@ export default function UserProfilePage() {
                 )}
               </div>
 
-              <div className="min-w-0 pt-24 md:pt-28 xl:pb-2 xl:pt-24">
+              <div className="min-w-0 pt-2 xl:pb-2 xl:pt-16">
                 <div className="flex min-w-0 flex-wrap items-center gap-3">
                   <h1 className="min-w-0 break-words text-4xl font-black tracking-[-0.045em] text-white md:text-6xl">
                     {profile.display_name ||
@@ -634,7 +639,7 @@ export default function UserProfilePage() {
                   to={`/profile/${encodeURIComponent(
                     profile.username
                   )}/edit`}
-                  className="inline-flex items-center justify-center rounded-xl bg-orange-500 px-5 py-3 text-sm font-black text-white shadow-[0_12px_30px_rgba(249,115,22,0.18)] transition hover:bg-orange-400 xl:mt-24"
+                  className="inline-flex items-center justify-center rounded-xl bg-orange-500 px-5 py-3 text-sm font-black text-white shadow-[0_12px_30px_rgba(249,115,22,0.18)] transition hover:bg-orange-400 xl:mt-16"
                 >
                   {tr(
                     "Редактировать профиль",
@@ -644,6 +649,7 @@ export default function UserProfilePage() {
               )}
             </div>
 
+            <PlayerAccountPanel userId={profile.id} own={isOwnProfile} />
             <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
               <MetricCard
                 label={tr(

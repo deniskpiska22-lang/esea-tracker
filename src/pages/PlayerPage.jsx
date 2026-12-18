@@ -1,3 +1,7 @@
+import usePlayerIdentityCard from '../hooks/usePlayerIdentityCard.js';
+import { playerPhotoUrl } from '../lib/playerPhoto.js';
+import { accountCopy } from '../i18n/playerAccount.js';
+import { useAuth } from '../context/AuthContext.jsx';
 import { playerBiography } from '../data/playerBiographies.js';
 import { playerAgeLabel } from '../i18n/playerBiographies.js';
 import { useUserTimeSettings } from '../hooks/useUserTimeSettings.js';
@@ -745,7 +749,10 @@ function PlayerPage() {
         : "← Back"
     );
 
-  const biography = playerBiography(databasePlayer?.faceit_id || resolvedPlayerId);
+  const identityCard = usePlayerIdentityCard(databasePlayer?.faceit_id || resolvedPlayerId);
+  const { user, profile: accountProfile } = useAuth();
+  const staticBiography = playerBiography(databasePlayer?.faceit_id || resolvedPlayerId);
+  const biography = { realName: identityCard?.real_name || staticBiography?.realName, age: identityCard?.age ?? staticBiography?.age };
 
   const localPlayerInfo =
     Object.values(players)
@@ -1228,7 +1235,7 @@ function PlayerPage() {
       {
         playerId: resolvedPlayerId,
         nickname: decodedNickname,
-        avatar: databasePlayer?.avatar,
+        avatar: playerPhotoUrl(identityCard?.photo_path) || databasePlayer?.avatar,
         teamName: currentTeam?.name,
         rating: mapsPlayed ? averageRating : null,
         mapsPlayed,
@@ -1252,6 +1259,7 @@ function PlayerPage() {
     avgKd,
     currentTeam?.name,
     databasePlayer?.avatar,
+    identityCard?.photo_path,
     decodedNickname,
     mapsPlayed,
     resolvedPlayerId,
@@ -1351,7 +1359,7 @@ function PlayerPage() {
 )}
 
     <img
-        src="/player-silhouette.png"
+        src={playerPhotoUrl(identityCard?.photo_path) || "/player-silhouette.png"}
         alt=""
         className="
         relative
@@ -1439,6 +1447,7 @@ function PlayerPage() {
                 </div>
               )}
 
+              {identityCard && <div className="mt-3 flex flex-wrap items-center gap-3"><span className="rounded-full bg-emerald-500/10 px-3 py-1 text-xs text-emerald-300">✓ {accountCopy('linked')}</span>{user?.id===identityCard.user_id && accountProfile?.username && <Link className="text-sm text-orange-400" to={`/profile/${encodeURIComponent(accountProfile.username)}`}>{accountCopy('edit')} ↗</Link>}</div>}
               {biography?.age != null && <p className="mt-2 text-sm text-slate-400">{playerAgeLabel()}: <span className="font-semibold text-slate-200">{biography.age}</span></p>}
 
               <div className="mt-5 flex flex-wrap items-center gap-4">

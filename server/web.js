@@ -13,7 +13,7 @@ import { redirects, headers, interpolate, resolveRewrite, isSpaPath } from './we
 import { notFoundPage } from './notFoundPage.js';
 
 const compress = promisify(gzip);
-const API_NAMES = new Set(['ad-policy', 'coach', 'home-matches', 'match', 'match-odds', 'onewin', 'onewin-markets', 'pari', 'ping', 'player-elo', 'seo-profile', 'seo-sitemap', 'site-presence', 'submit-team', 'team-stats', 'team-share', 'test-db', 'veto']);
+const API_NAMES = new Set(['faceit-auth', 'ad-policy', 'coach', 'home-matches', 'match', 'match-odds', 'onewin', 'onewin-markets', 'pari', 'ping', 'player-elo', 'seo-profile', 'seo-sitemap', 'site-presence', 'submit-team', 'team-stats', 'team-share', 'test-db', 'veto']);
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.xml': 'application/xml; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.avif': 'image/avif', '.ico': 'image/x-icon', '.woff': 'font/woff', '.woff2': 'font/woff2', '.mp4': 'video/mp4', '.webm': 'video/webm', '.pdf': 'application/pdf' };
 const MAX_BODY = 64 * 1024;
 const MAX_CACHE_BYTES = 32 * 1024 * 1024;
@@ -148,7 +148,7 @@ export function createWebServer({ distDirectory = path.resolve('dist'), handlers
     if (pathname.startsWith('/api/')) {
       const name = pathname.slice(5).replace(/\/$/, '');
       if (!API_NAMES.has(name)) return responseAdapter().status(404).json({ error: 'Not found' });
-      if (!['GET', 'HEAD'].includes(req.method) && !(['submit-team', 'site-presence'].includes(name) && req.method === 'POST')) return responseAdapter().status(405).setHeader('Allow', ['submit-team', 'site-presence'].includes(name) ? 'POST' : 'GET, HEAD').end('Method not allowed');
+      if (!['GET', 'HEAD'].includes(req.method) && !(['faceit-auth', 'submit-team', 'site-presence'].includes(name) && req.method === 'POST')) return responseAdapter().status(405).setHeader('Allow', ['faceit-auth', 'submit-team', 'site-presence'].includes(name) ? 'POST' : 'GET, HEAD').end('Method not allowed');
       return api(name, req, Object.fromEntries(url.searchParams), initialHeaders);
     }
     if (!['GET', 'HEAD'].includes(req.method)) return responseAdapter().status(405).setHeader('Allow', 'GET, HEAD').end('Method not allowed');

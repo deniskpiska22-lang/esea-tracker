@@ -1,3 +1,5 @@
+import FaceitButton from '../components/account/FaceitButton.jsx';
+import '../components/account/playerAccount.css';
 import Link from "../components/SiteLink.jsx";
 import { translateError } from "../i18n/translate.js";
 import { tx } from "../i18n/translate.js";
@@ -79,6 +81,7 @@ export default function LoginPage() {
           <p className="mt-2 text-sm text-gray-400">{tx("Enter your username and password. Email is also supported.")}</p>
         </div>
 
+        <FaceitButton />
         <form onSubmit={handleSubmit} className="space-y-4">
           <label className="block">
             <span className="mb-2 block text-sm font-bold text-gray-300">{tx("Username")}</span>

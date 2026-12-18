@@ -1,3 +1,5 @@
+import FaceitButton from '../components/account/FaceitButton.jsx';
+import '../components/account/playerAccount.css';
 import Link from "../components/SiteLink.jsx";
 import { translateError } from "../i18n/translate.js";
 import { tx } from "../i18n/translate.js";
@@ -104,6 +106,7 @@ export default function RegisterPage() {
           <p className="mt-2 text-sm text-gray-400">{tx("Your username will be displayed on the site.")}</p>
         </div>
 
+        <FaceitButton />
         <form onSubmit={handleSubmit} className="space-y-4">
           <AuthInput label={tx("Username")} name="username" value={form.username} onChange={updateField} autoComplete="username" placeholder="player123" />
           <AuthInput label={tx("Email")} name="email" type="email" value={form.email} onChange={updateField} autoComplete="email" placeholder="you@example.com" />

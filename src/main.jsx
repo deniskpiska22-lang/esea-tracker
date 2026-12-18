@@ -18,6 +18,7 @@ import { currentLanguage } from "./i18n/languages.js";
 import App from "./App";
 import ScrollToTop from "./components/ScrollToTop";
 import YandexMetrika from "./components/YandexMetrika";
+const FaceitCallbackPage = lazy(() => import("./pages/FaceitCallbackPage.jsx"));
 const Home = lazy(() => import("./pages/Home"));
 import MaintenancePage from "./pages/MaintenancePage";
 import { AuthProvider } from "./context/AuthContext";
@@ -134,6 +135,7 @@ function Application() {
                       <Route path="/register" element={<RegisterPage />} />
                       <Route path="/auth/callback" element={<AuthCallbackPage />} />
                       <Route path="/" element={<Home />} />
+                      <Route path="/auth/faceit" element={<FaceitCallbackPage />} />
                       <Route path="/data-status" element={<DataStatusPage />} />
                       <Route path="/calendar" element={<CalendarPage />} />
                       <Route path="/calendar/:id" element={<TournamentPage />} />

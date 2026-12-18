@@ -89,6 +89,8 @@ export async function loadProfile(client,kind,key) {
   const appearances = await result(client.from('match_player_stats').select('match_id,kills,deaths,adr,rating').eq('faceit_player_id',playerId).order('created_at',{ascending:false}).limit(8))
     .catch(error => { console.warn('[seo-player-matches]',error.message); return []; });
   const recentMatches = appearances.length ? await result(client.from('matches').select(MATCH_SEO_COLUMNS).in('id',appearances.map(row=>row.match_id)).in('status',['FINISHED','MATCH_STATUS_FINISHED']).order('finished_at',{ascending:false})).catch(error => { console.warn('[seo-player-results]',error.message); return []; }) : [];
-  return { recentMatches, entity:{playerId,nickname:identity?.nickname || rating?.nickname,avatar:identity?.avatar,country:identity?.country,
+  const editorial = await result(client.from('player_identity_cards').select('real_name,photo_path').eq('faceit_id',playerId).maybeSingle()).catch(() => null);
+  const portrait = editorial?.photo_path ? client.storage.from('player-submissions').getPublicUrl(editorial.photo_path).data.publicUrl : null;
+  return { recentMatches, entity:{playerId,nickname:identity?.nickname || rating?.nickname,avatar:portrait || identity?.avatar,country:identity?.country,
     faceitElo:identity?.faceit_elo,faceitLevel:identity?.faceit_level,teamName:team?.name,teamSlug:team?.profileSlug || team?.slug,rating:rating?.rating,adr:rating?.adr,kd:rating?.kd,mapsPlayed:rating?.maps_played,matchesPlayed:rating?.matches_played},roster:[] };
 }
