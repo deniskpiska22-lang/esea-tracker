@@ -1,0 +1,54 @@
+import { useState } from 'react';
+import { FiActivity, FiCrosshair, FiTrendingUp, FiBarChart2, FiChevronLeft, FiChevronRight, FiCheck, FiX, FiCalendar } from 'react-icons/fi';
+import { formatUserDateTime } from '../utils/userTime.js';
+const words={
+ stats:['Игровая форма','Player form','Spielerform','Forma do jogador','Forma del jugador','Forme du joueur','Forma giocatore'],
+ period:['Последние 18 карт ESEA · пример данных','Last 18 ESEA maps · sample data','Letzte 18 ESEA-Karten · Beispieldaten','Últimos 18 mapas ESEA · exemplo','Últimos 18 mapas ESEA · ejemplo','18 dernières cartes ESEA · exemple','Ultime 18 mappe ESEA · esempio'],
+ rating:['Средний рейтинг','Average rating','Durchschnittsrating','Rating médio','Rating medio','Note moyenne','Rating medio'],
+ maps:['Карты','Maps','Karten','Mapas','Mapas','Cartes','Mappe'],
+ division:['Дивизион','Division','Division','Divisão','División','Division','Divisione'],
+ performance:['Динамика результатов','Performance over time','Leistungsverlauf','Evolução de resultados','Evolución de resultados','Évolution des résultats','Andamento risultati'],
+ average:['Форма за 5 карт','5-map moving average','Form über 5 Karten','Média móvel de 5 mapas','Media móvil de 5 mapas','Moyenne sur 5 cartes','Media mobile su 5 mappe'],
+ win:['Победа','Win','Sieg','Vitória','Victoria','Victoire','Vittoria'],
+ loss:['Поражение','Loss','Niederlage','Derrota','Derrota','Défaite','Sconfitta'],
+ older:['Ранние карты','Earlier maps','Frühere Karten','Mapas anteriores','Mapas anteriores','Cartes précédentes','Mappe precedenti'],
+ newer:['Последняя карта','Latest map','Neueste Karte','Mapa mais recente','Último mapa','Dernière carte','Ultima mappa'],
+ select:['Выбери столбец, чтобы посмотреть карту','Select a bar to inspect a map','Wähle einen Balken für Kartendetails','Selecione uma barra para ver o mapa','Selecciona una barra para ver el mapa','Sélectionnez une barre pour voir la carte','Seleziona una barra per vedere la mappa'],
+ detail:['Выбранная карта','Selected map','Ausgewählte Karte','Mapa selecionado','Mapa seleccionado','Carte sélectionnée','Mappa selezionata'],
+ previous:['Предыдущая карта','Previous map','Vorherige Karte','Mapa anterior','Mapa anterior','Carte précédente','Mappa precedente'],
+ next:['Следующая карта','Next map','Nächste Karte','Próximo mapa','Mapa siguiente','Carte suivante','Mappa successiva'],
+ results:['Результаты карт','Map results','Kartenergebnisse','Resultados dos mapas','Resultados de mapas','Résultats des cartes','Risultati mappe'],
+ vs:['Соперник','Opponent','Gegner','Adversário','Rival','Adversaire','Avversario'],
+ winrate:['Винрейт','Win rate','Siegquote','Taxa de vitória','Victorias','Taux de victoire','Vittorie'],
+ insight:['Сравнение формы','Form comparison','Formvergleich','Comparação de forma','Comparación de forma','Comparaison de forme','Confronto forma'],
+ insightNote:['Рейтинг последних 5 карт относительно предыдущих 5','Rating on the latest 5 maps versus the preceding 5','Rating der letzten 5 Karten gegenüber den vorherigen 5','Rating dos últimos 5 mapas contra os 5 anteriores','Rating de los últimos 5 mapas frente a los 5 anteriores','Note des 5 dernières cartes contre les 5 précédentes','Rating delle ultime 5 mappe rispetto alle 5 precedenti'],
+ season:['Пример сезона','Sample season','Beispielsaison','Temporada de exemplo','Temporada de ejemplo','Saison fictive','Stagione di esempio'],
+ map:['Карта','Map','Karte','Mapa','Mapa','Carte','Mappa'],
+};
+const codes=['ru','en','de','pt','es','fr','it'];
+const raw=[
+ ['Mirage',13,9,20,14,5,85,11,1.21],['Nuke',9,13,13,17,4,63,7,.82],['Ancient',13,7,22,12,6,97,13,1.43],['Inferno',13,11,18,17,5,78,10,1.09],['Anubis',8,13,12,18,3,61,6,.76],['Mirage',13,5,21,10,7,105,12,1.56],['Cache',11,13,17,18,4,74,9,.98],['Ancient',13,10,21,15,5,88,11,1.24],['Nuke',7,13,10,18,2,52,5,.64],['Mirage',13,9,23,14,4,99,13,1.48],['Inferno',13,8,19,12,6,85,10,1.31],['Anubis',10,13,16,17,3,72,8,.95],['Ancient',13,6,22,10,7,103,13,1.62],['Cache',9,13,15,18,3,68,7,.87],['Nuke',13,11,20,16,4,82,11,1.17],['Mirage',13,8,25,11,5,112,15,1.79],['Inferno',11,13,18,18,6,81,10,1.04],['Ancient',13,9,24,13,6,101,14,1.53],
+];
+const maps=raw.map(([map,a,b,kills,deaths,assists,adr,headshots,rating],index)=>({map,a,b,kills,deaths,assists,adr,headshots,rating,win:a>b,rounds:a+b,kd:kills/deaths,kr:kills/(a+b),date:`2026-12-${String(index+1).padStart(2,'0')}T18:00:00Z`,opponent:['Demo Academy','Demo Esports','Demo Five'][index%3]}));
+const sum=key=>maps.reduce((total,row)=>total+row[key],0);
+const avg=list=>list.reduce((total,row)=>total+row.rating,0)/list.length;
+const metrics={rating:avg(maps),kd:sum('kills')/sum('deaths'),kr:sum('kills')/sum('rounds'),adr:maps.reduce((total,row)=>total+row.adr*row.rounds,0)/sum('rounds'),hs:sum('headshots')/sum('kills')*100,winrate:maps.filter(row=>row.win).length/maps.length*100};
+export default function PlayerFormPreview({language}){
+ const [metric,setMetric]=useState('rating'),[selected,setSelected]=useState(maps.length-1);
+ const t=key=>words[key]?.[codes.indexOf(language)]||key;
+ const row=maps[selected], maximum=metric==='adr'?140:metric==='kd'?2.5:2;
+ const value=entry=>entry[metric];
+ const chart={left:43,right:844,top:22,bottom:205};
+ const width=(chart.right-chart.left)/maps.length;
+ const x=i=>chart.left+(i+.5)*width;
+ const y=v=>chart.bottom-(Math.min(v,maximum)/maximum)*(chart.bottom-chart.top);
+ const line=maps.map((_,i)=>({x:x(i),y:y(maps.slice(Math.max(0,i-4),i+1).reduce((sum,r)=>sum+value(r),0)/Math.min(i+1,5))}));
+ const trend=avg(maps.slice(-5))-avg(maps.slice(-10,-5));
+ return <div className="pf-dashboard"><section className="pf-summary"><div><span className="pf-provider">ESEA <small>COUNTER-STRIKE 2</small></span><div className="pf-summary-values"><div><span>{t('division')}</span><strong>Main <small>EU</small></strong></div><div><span>{t('rating')}</span><strong className="pf-green">{metrics.rating.toFixed(2)}</strong></div><div><span>{t('maps')}</span><strong>{maps.length}<small>{t('season')}</small></strong></div></div></div><div className="pf-summary-mark" aria-hidden="true"><FiAwardShape/></div></section>
+ <section className="pr-panel pf-form"><header className="pf-heading"><div><h2>{t('stats')}</h2><p>{t('period')}</p></div><FiActivity/></header><div className="pf-metrics">{[['K/D',metrics.kd.toFixed(2),FiCrosshair],['K/R',metrics.kr.toFixed(2),FiActivity],['ADR',metrics.adr.toFixed(1),FiTrendingUp],['HS %',`${metrics.hs.toFixed(1)}%`,FiCrosshair],[t('winrate'),`${metrics.winrate.toFixed(1)}%`,FiBarChart2]].map(([label,v,Icon])=><div key={label}><Icon/><span>{label}</span><strong>{v}</strong></div>)}</div><div className="pf-insight"><span className="pf-insight-icon"><FiTrendingUp/></span><div><strong>{t('insight')} <b>{trend>=0?'+':''}{trend.toFixed(2)}</b></strong><p>{t('insightNote')}</p></div><span className="pf-insight-maps">5 / 5</span></div>
+ <div className="pf-chart-heading"><h3>{t('performance')}</h3><div className="pf-switch" aria-label={t('performance')}>{[['rating','Rating'],['kd','K/D'],['adr','ADR']].map(([key,label])=><button key={key} aria-pressed={metric===key} onClick={()=>setMetric(key)}>{label}</button>)}</div></div><p className="pf-chart-tip">{t('select')}</p>
+ <div className="pf-chart" role="group" aria-label={`${t('performance')} · ${metric.toUpperCase()}`}><svg className="pf-chart-svg" viewBox="0 0 870 235" aria-hidden="true"><defs><linearGradient id="pf-win" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#65b596"/><stop offset="100%" stopColor="#284d42"/></linearGradient><linearGradient id="pf-loss" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#af7181"/><stop offset="100%" stopColor="#4e303c"/></linearGradient></defs>{[0,.25,.5,.75,1].map(f=><g key={f}><line x1={chart.left} x2={chart.right} y1={y(f*maximum)} y2={y(f*maximum)} stroke="#ffffff09"/><text x="26" y={y(f*maximum)+4} textAnchor="end" fill="#61748c" fontSize="10">{(f*maximum).toFixed(metric==='adr'?0:2)}</text></g>)}<rect x={chart.left+selected*width+2} y={chart.top-8} width={width-4} height={chart.bottom-chart.top+8} fill="#ffb36b0d" rx="4"/>{maps.map((entry,i)=><rect key={i} x={chart.left+i*width+7} y={y(value(entry))} width={width-14} height={chart.bottom-y(value(entry))} fill={`url(#pf-${entry.win?'win':'loss'})`} rx="2" stroke={i===selected?'#fac28d':'transparent'} strokeWidth="1.5" opacity={i===selected?1:.86}/>)}<polyline points={line.map(p=>`${p.x},${p.y}`).join(' ')} fill="none" stroke="#e4a866" strokeWidth="2" strokeLinejoin="round"/><circle cx={x(selected)} cy={line[selected].y} r="3" fill="#ffd2a0"/><text x={chart.left} y="229" fill="#63758e" fontSize="10">{t('older')}</text><text x={chart.right} y="229" textAnchor="end" fill="#63758e" fontSize="10">{t('newer')}</text></svg><div className="pf-chart-targets">{maps.map((entry,i)=><button key={i} className={selected===i?'selected':''} aria-label={`${t('map')} ${i+1}: ${entry.map}, ${t(entry.win?'win':'loss')}, ${metric} ${value(entry).toFixed(2)}`} aria-pressed={selected===i} onClick={()=>setSelected(i)}><span>{i+1}</span></button>)}</div></div><div className="pf-chart-legend"><span><i className="win"/>{t('win')}</span><span><i className="loss"/>{t('loss')}</span><span><i className="average"/>{t('average')}</span></div>
+ <section className="pf-map-detail" aria-live="polite"><div className="pf-map-background" style={{backgroundImage:`url(/maps/${row.map.toLowerCase()}.png)`}}/><div className="pf-map-top"><div><span className="pf-mini">{t('detail')} {selected+1} / {maps.length}</span><h3>{row.map} <span className={row.win?'win':'loss'}>{row.win?<FiCheck/>:<FiX/>}{t(row.win?'win':'loss')}</span></h3><p><FiCalendar/><time dateTime={row.date}>{formatUserDateTime(row.date,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</time></p></div><div className="pf-map-score"><b>{row.a}</b><span>:</span><b>{row.b}</b><small>{row.opponent}</small></div></div><div className="pf-map-stats">{[['Rating',row.rating.toFixed(2)],['K/D/A',`${row.kills} / ${row.deaths} / ${row.assists}`],['ADR',row.adr.toFixed(1)],['K/R',row.kr.toFixed(2)]].map(([key,v])=><div key={key}><small>{key}</small><strong>{v}</strong></div>)}</div><div className="pf-map-pager"><button disabled={!selected} onClick={()=>setSelected(selected-1)} aria-label={t('previous')}><FiChevronLeft/>{t('previous')}</button><button disabled={selected===maps.length-1} onClick={()=>setSelected(selected+1)} aria-label={t('next')}>{t('next')}<FiChevronRight/></button></div></section>
+ </section></div>;
+}
+function FiAwardShape(){return <svg viewBox="0 0 80 80" fill="none"><path d="M40 5 69 21v36L40 74 11 57V21Z" stroke="currentColor" strokeWidth="2"/><path d="m40 17 18 10v24L40 62 22 51V27Z" stroke="currentColor"/><path d="m40 25 4 11h12l-10 7 4 12-10-7-10 7 4-12-10-7h12Z" fill="currentColor" opacity=".8"/></svg>;}
