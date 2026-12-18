@@ -19,6 +19,7 @@ import App from "./App";
 import ScrollToTop from "./components/ScrollToTop";
 import YandexMetrika from "./components/YandexMetrika";
 const Home = lazy(() => import("./pages/Home"));
+const HomeDesignPreview = lazy(() => import("./previews/HomeDesign.jsx"));
 import MaintenancePage from "./pages/MaintenancePage";
 import { AuthProvider } from "./context/AuthContext";
 import { LanguageProvider } from "./context/LanguageContext";
@@ -134,6 +135,7 @@ function Application() {
                       <Route path="/register" element={<RegisterPage />} />
                       <Route path="/auth/callback" element={<AuthCallbackPage />} />
                       <Route path="/" element={<Home />} />
+                      <Route path="/home-preview" element={<HomeDesignPreview />} />
                       <Route path="/data-status" element={<DataStatusPage />} />
                       <Route path="/calendar" element={<CalendarPage />} />
                       <Route path="/calendar/:id" element={<TournamentPage />} />
