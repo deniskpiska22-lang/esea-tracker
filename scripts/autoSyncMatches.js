@@ -3767,8 +3767,24 @@ function expectedSeriesMapCount(match) {
   return total;
 }
 
+// Repair must prove that the source contains player stats on every map,
+// not merely both teams in an aggregate built from a subset of maps.
+function hasRepairPlayerCoverage(payload, rounds, match) {
+  const entries = Array.isArray(payload) ? payload :
+    Array.isArray(payload?.items) ? payload.items : payload?.rounds || [];
+  const expected = expectedSeriesMapCount(match);
+  return expected !== null && rounds.length === expected &&
+    new Set(rounds.map((round) => round.map)).size === expected &&
+    rounds.every((round) => entries.some((entry) =>
+      statsEntryMapName(entry) === round.map &&
+      [match.team1_id, match.team2_id].every((teamId) =>
+        (entry.teams || []).map(normalizeStatsTeam).some((team) =>
+          team.teamId === teamId &&
+          new Set(team.players.map((player) => player.playerId).filter(Boolean)).size >= 5))));
+}
+
 async function fetchFinishedMatchStats(
-  match
+  match, { requireFullPlayerMaps = false } = {}
 ) {
   const matchId = match.id;
   const expectedMapCount = expectedSeriesMapCount(match);
@@ -3811,7 +3827,8 @@ async function fetchFinishedMatchStats(
 
     officialRounds = official.rounds;
     officialPlayerStats =
-      official.playerStats;
+      !requireFullPlayerMaps || hasRepairPlayerCoverage(officialPayload, officialRounds, match)
+        ? official.playerStats : null;
   } catch (error) {
     officialError = error;
 
@@ -3829,6 +3846,10 @@ async function fetchFinishedMatchStats(
    * ещё не опубликована, либо Cloudflare пропустит
    * запрос в будущем).
    */
+  if (requireFullPlayerMaps && officialRounds.length === expectedMapCount && officialPlayerStats) {
+    return { source: "data-v4", rounds: officialRounds, playerStats: officialPlayerStats };
+  }
+
   let internalRounds = [];
   let internalPlayerStats = null;
   let internalError = null;
@@ -3849,11 +3870,9 @@ async function fetchFinishedMatchStats(
           internalPayload
         );
 
-      internalPlayerStats =
-        normalizeInternalPlayerStats(
-          internalPayload,
-          matchId
-        );
+      internalPlayerStats = !requireFullPlayerMaps ||
+        hasRepairPlayerCoverage(internalPayload, internalRounds, match)
+        ? normalizeInternalPlayerStats(internalPayload, matchId) : null;
     } catch (error) {
       internalError = error;
 
@@ -3863,6 +3882,13 @@ async function fetchFinishedMatchStats(
         error.message
       );
     }
+  }
+
+  if (requireFullPlayerMaps) {
+    if (internalRounds.length === expectedMapCount && internalPlayerStats) {
+      return { source: "stats-v3", rounds: internalRounds, playerStats: internalPlayerStats };
+    }
+    return { source: null, rounds: [], playerStats: null };
   }
 
   // Prefer a complete, internally consistent fallback pair over partial official data.
@@ -4583,7 +4609,74 @@ async function runWeeklyRatingSnapshotIfNeeded() {
   };
 }
 
+async function repairSyncedMapStats() {
+  const raw = String(process.env.MATCH_STATS_REPAIR_IDS || "");
+  const ids = [...new Set(raw.split(",").map((id) => id.trim()))];
+  const isRoomId = /^1-[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+  const mode = process.env.MATCH_STATS_REPAIR_MODE || "dry-run";
+  if (ids.length > 50 || ids.some((id) => !isRoomId.test(id)) ||
+      !["dry-run", "write"].includes(mode)) {
+    throw new Error("Stats repair requires 1–50 explicit FACEIT room IDs and dry-run or write mode");
+  }
+  const { data, error } = await supabase.from("matches")
+    .select("id,best_of,team1_id,team1_name,team2_id,team2_name,team1_score,team2_score,map_scores,updated_at")
+    .in("id", ids)
+    .in("status", ["FINISHED", "MATCH_STATUS_FINISHED"])
+    .eq("stats_synced", true)
+    .eq("stats_unavailable", false);
+  if (error) throw new Error("Could not read scoped stats repair candidates");
+
+  for (const id of ids) {
+    const match = data?.find((row) => row.id === id);
+    const expected = match && expectedSeriesMapCount(match);
+    const stored = Array.isArray(match?.map_scores) ? match.map_scores.length : 0;
+    let outcome = "not-eligible";
+    let source = null;
+    let verifiedMaps = null;
+    try {
+      if (match && expected && stored < expected &&
+          match.team1_id && match.team2_id && match.updated_at) {
+        const result = await fetchFinishedMatchStats(match, { requireFullPlayerMaps: true });
+        source = result.source;
+        const maps = mapsForMatch(result.rounds, match);
+        const teams = result.playerStats?.teams;
+        const paired = ["data-v4", "stats-v3"].includes(source);
+        const complete = maps.length === expected && new Set(maps.map((map) => map.order)).size === expected &&
+          maps.every((map) => map.team1_id === match.team1_id && map.team2_id === match.team2_id &&
+            Number.isInteger(map.team1_score) && Number.isInteger(map.team2_score) &&
+            map.team1_score >= 0 && map.team2_score >= 0 && map.team1_score !== map.team2_score) &&
+          teams?.length === 2 && [match.team1_id, match.team2_id].every((teamId) =>
+            teams.some((team) => team.teamId === teamId && team.players?.length > 0));
+        if (!paired || !complete) {
+          outcome = "full-paired-stats-unavailable";
+        } else {
+          assertStatsBelongToMatch({ match, mapScores: maps, statsTeams: teams });
+          verifiedMaps = maps.map(({ map, team1_score, team2_score }) => [map, team1_score, team2_score]);
+          outcome = "verified-no-write";
+          if (mode === "write") {
+            const now = new Date().toISOString();
+            const { data: updated, error: writeError } = await supabase.from("matches")
+              .update({ map_scores: maps, maps: maps.map((entry) => entry.map),
+                player_stats: { ...result.playerStats, maps }, stats_synced_at: now, updated_at: now })
+              .eq("id", id).eq("updated_at", match.updated_at)
+              .eq("stats_synced", true).eq("stats_unavailable", false)
+              .select("id");
+            outcome = writeError ? "write-failed" : updated?.length ? "repaired" : "changed-since-read";
+          }
+        }
+      }
+    } catch {
+      outcome = "source-or-validation-failed";
+    }
+    console.log(JSON.stringify({ statsRepair: id, mode, outcome, source, stored, expected, verifiedMaps }));
+  }
+}
+
 async function main() {
+  if (process.argv.includes("--repair-synced-map-stats")) {
+    await repairSyncedMapStats();
+    return;
+  }
   const started = Date.now();
 
   let discovery = null;
