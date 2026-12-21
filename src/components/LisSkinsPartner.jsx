@@ -5,45 +5,45 @@ const referralUrl = 'https://lis-skins.com/?rf=5646085';
 const copy = {
   "ru": [
     "Реклама",
-    "Твой инвентарь. Твой стиль.",
-    "Покупай и продавай скины CS2 на LIS-SKINS.",
-    "Открыть маркет"
+    "Покупка и продажа скинов CS2",
+    "Открой маркет игровых предметов.",
+    "Перейти на LIS-SKINS"
   ],
   "en": [
     "Advertisement",
-    "Your inventory. Your style.",
-    "Buy and sell CS2 skins on LIS-SKINS.",
-    "Explore marketplace"
+    "Buy and sell CS2 skins",
+    "Discover the in-game item marketplace.",
+    "Explore LIS-SKINS"
   ],
   "de": [
     "Werbung",
-    "Dein Inventar. Dein Stil.",
-    "Kaufe und verkaufe CS2-Skins auf LIS-SKINS.",
-    "Marktplatz öffnen"
+    "CS2-Skins kaufen und verkaufen",
+    "Entdecke den Marktplatz für In-Game-Items.",
+    "Zu LIS-SKINS"
   ],
   "pt": [
     "Publicidade",
-    "O teu inventário. O teu estilo.",
-    "Compra e vende skins de CS2 na LIS-SKINS.",
-    "Abrir mercado"
+    "Compra e venda de skins CS2",
+    "Descobre o mercado de itens de jogo.",
+    "Ir para LIS-SKINS"
   ],
   "es": [
     "Publicidad",
-    "Tu inventario. Tu estilo.",
-    "Compra y vende skins de CS2 en LIS-SKINS.",
-    "Abrir mercado"
+    "Compra y venta de skins de CS2",
+    "Descubre el mercado de objetos del juego.",
+    "Ir a LIS-SKINS"
   ],
   "fr": [
     "Publicité",
-    "Ton inventaire. Ton style.",
-    "Achète et vends des skins CS2 sur LIS-SKINS.",
-    "Ouvrir le marché"
+    "Achat et vente de skins CS2",
+    "Découvre le marché des objets du jeu.",
+    "Voir LIS-SKINS"
   ],
   "it": [
     "Pubblicità",
-    "Il tuo inventario. Il tuo stile.",
-    "Compra e vendi skin di CS2 su LIS-SKINS.",
-    "Apri il mercato"
+    "Acquisto e vendita di skin CS2",
+    "Scopri il mercato degli oggetti di gioco.",
+    "Vai su LIS-SKINS"
   ]
 };
 
@@ -54,15 +54,15 @@ export default function LisSkinsPartner() {
     <aside className="lis-partner" aria-label={`${ad} · LIS-SKINS`} data-partner="lis-skins">
       <div className="lis-partner__surface">
         <div className="lis-partner__identity">
-          <div className="lis-partner__mark" aria-hidden="true">
-            <i /><i /><i />
-          </div>
-          <span className="lis-partner__brand">LIS<span>·</span>SKINS</span>
-          <span className="lis-partner__disclosure">{ad}</span>
+          <span className="lis-partner__brand">LIS-SKINS</span>
+          <span className="lis-partner__disclosure">{ad} <span>18+</span></span>
         </div>
         <div className="lis-partner__copy">
           <h2>{title}</h2>
           <p>{description}</p>
+        </div>
+        <div className="lis-partner__visual" aria-hidden="true">
+          <i /><i /><i />
         </div>
         <a className="lis-partner__cta" href={referralUrl} target="_blank"
           rel="sponsored nofollow noopener noreferrer" aria-label={`${action} · LIS-SKINS`}>

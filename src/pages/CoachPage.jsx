@@ -13,6 +13,7 @@ import ProfileRoleTabs from '../components/ProfileRoleTabs.jsx';
 import { currentLocale } from '../i18n/languages.js';
 import './PlayerPage.css';
 import './CoachPage.css';
+import LisSkinsPartner from '../components/LisSkinsPartner.jsx';
 
 const formatDate = (value, options = { day: 'numeric', month: 'short', year: 'numeric' }) =>
   formatUserDateTime(value, options);
@@ -266,6 +267,7 @@ export default function CoachPage({ playerRoute = false }) {
         <button type="button" aria-pressed={tab === 'overview'} onClick={() => selectTab('overview')}>{tx('Overview')}</button>
         <button type="button" aria-pressed={tab === 'teams'} onClick={() => selectTab('teams')}>{tx('Teams')}</button>
       </nav>
+      <div className="mt-4"><LisSkinsPartner /></div>
       <div className="coach-content">{tab === 'teams' ? <Career key={profile.id} profile={profile} /> : <Overview profile={profile} />}</div>
     </main>
   </div>;
