@@ -1584,7 +1584,7 @@ function PlayerPage() {
           <a href="#player-performance" onClick={()=>setProfileTab("overview")}>{tx(" Performance ")}</a>
           <button type="button" aria-pressed={profileTab === "teams"} onClick={()=>setProfileTab("teams")}>{tx("Teams")}</button>
         </nav>
-        <div className="mt-4"><LisSkinsPartner /></div>
+        <LisSkinsPartner className="mt-4" />
         {profileTab === "teams" ? <PlayerTeamHistory key={resolvedPlayerId} matches={playerMatches} catalog={teams} loading={loadingStats} error={statsError} /> : <>
         <section id="player-performance" className="player-performance mt-6">
           <div className="mb-4 flex items-end justify-between">

@@ -1,6 +1,8 @@
 import { useLanguage } from '../context/LanguageContext.jsx';
 import './LisSkinsPartner.css';
 
+// Temporarily disabled at the site owner's request. Re-enable here to restore all placements.
+const LIS_SKINS_ENABLED = false;
 const referralUrl = 'https://lis-skins.com/?rf=5646085';
 const copy = {
   "ru": [
@@ -47,11 +49,12 @@ const copy = {
   ]
 };
 
-export default function LisSkinsPartner() {
+export default function LisSkinsPartner({ className = '' }) {
   const { language } = useLanguage();
+  if (!LIS_SKINS_ENABLED) return null;
   const [ad, title, description, action] = copy[language] || copy.en;
   return (
-    <aside className="lis-partner" aria-label={`${ad} · LIS-SKINS`} data-partner="lis-skins">
+    <aside className={`lis-partner ${className}`.trim()} aria-label={`${ad} · LIS-SKINS`} data-partner="lis-skins">
       <div className="lis-partner__surface">
         <div className="lis-partner__identity">
           <span className="lis-partner__brand">LIS-SKINS</span>
