@@ -7,6 +7,7 @@ import { loadRecentStaticMatches } from "../lib/staticHistory.js";
 import { loadHomeMatchFeed } from "../utils/homeMatchFeed.js";
 import { UPCOMING_DIVISIONS, countUpcomingDivisions, filterUpcomingDivision } from "../utils/upcomingDivisions.js";
 import Link from "../components/SiteLink.jsx";
+import LisSkinsPartner from "../components/LisSkinsPartner.jsx";
 import UserTime from "../components/UserTime.jsx";
 import { translateMatchStatus } from "../i18n/translate.js";
 import { tx, tf } from "../i18n/translate.js";
@@ -2040,6 +2041,8 @@ function Home() {
             </section>
           </div>
         </div>
+
+        <div className="mt-5"><LisSkinsPartner /></div>
 
         <section className="mt-8">
           <SectionTitle

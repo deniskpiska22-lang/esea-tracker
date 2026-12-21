@@ -4,6 +4,7 @@ import { useUserTimeSettings } from '../hooks/useUserTimeSettings.js';
 import { formatUserDateTime } from '../utils/userTime.js';
 import { linkedPlayerProfile } from '../data/linkedPlayerProfiles.js';
 import './PlayerPage.css';
+import LisSkinsPartner from '../components/LisSkinsPartner.jsx';
 import ProfileRoleTabs from '../components/ProfileRoleTabs.jsx';
 import useCoachData from '../hooks/useCoachData.js';
 import { matchPublicPath } from '../utils/matchUrls.js';
@@ -1757,7 +1758,7 @@ function PlayerPage() {
               </div>
             </div>
 
-
+            <LisSkinsPartner />
           </div>
         </section>
         </>}
