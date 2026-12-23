@@ -178,5 +178,17 @@
     "id": "mpl-community-by-gorilla-energy-4",
     "name": "MPL Community by GORILLA ENERGY 4",
     "tier": "C"
+  },
+  {
+    "championshipId": "848611cf-9c10-42f6-a48b-1505a3510c06",
+    "id": "cct-2027-contenders-europe-series-1-open-qualifier-1",
+    "name": "CCT 2027 Contenders Europe Series 1 - Open Qualifier 1",
+    "tier": "B"
+  },
+  {
+    "championshipId": "f1bf64c8-6d68-4265-bb15-172dc47d3601",
+    "id": "cct-2027-contenders-europe-series-1-open-qualifier-2",
+    "name": "CCT 2027 Contenders Europe Series 1 - Open Qualifier 2",
+    "tier": "B"
   }
 ]
